@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.2.1
+// @version      1.2.2
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Every click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -691,9 +691,10 @@
             }
             let holdsPart = Array.from(marks.keys()).some(function(other){ return el.contains(other); });
             let ownText = Array.from(el.childNodes).some(function(node){ return node.nodeType === 3 && node.nodeValue.trim() !== ''; });
-            // A weapon's numbers and their icons stay together.
+            // A weapon's numbers and their icons stay together. Decided from this pass's marks only: reading
+            // the last pass's from the page made it flip on every re-check.
             if (!holdsPart && el.children.length > 0 && /^[\d.,\s]+$/.test(shopLabel(el)) && el.querySelector('button,a,input,[role=button]') == null
-                && el.closest('[data-fgb-part=stats]') == null && !Array.from(marks.entries()).some(function(one){ return one[1]['data-fgb-part'] === 'stats' && one[0].contains(el); })){
+                && !Array.from(marks.entries()).some(function(one){ return one[1]['data-fgb-part'] === 'stats' && one[0].contains(el); })){
                 part(el, 'stats');
                 Array.from(el.children).forEach(flatten);
                 return;
@@ -706,8 +707,9 @@
             }
             // Empty pieces are Torn's backdrops (a black box on the live page), except for small icons
             // that belong to a number or a weapon bonus.
-            if (!holdsPart && shopLabel(el) === '' && el.closest('button,a,input,[role=button]') == null
-                && el.querySelector('button,a,input,[role=button]') == null){
+            // On a normal row that holds even inside something clickable: Torn's whole picture area is.
+            let control = step.name === 'idle' ? '[class*=controlPanelButton]' : 'button,a,input,[role=button]';
+            if (!holdsPart && shopLabel(el) === '' && el.closest(control) == null && el.querySelector(control) == null){
                 let besideNumber = [el.previousElementSibling, el.nextElementSibling].some(function(other){
                     return other != null && /^[\d.,]+$/.test(shopLabel(other));
                 });
@@ -729,6 +731,12 @@
                     mark(el, 'data-fgb', 'hide');
                     return;
                 }
+            }
+            // Last word on a normal row: anything else that is not a number or the info button stays out.
+            if (step.name === 'idle' && !holdsPart && el.closest(control) == null && el.querySelector(control) == null
+                && !/^[\d.,\s]+$/.test(shopLabel(el))){
+                mark(el, 'data-fgb', 'hide');
+                return;
             }
             if (!holdsPart && (ownText || el.children.length === 0 || el.matches('button,a,input,svg,img'))){
                 mark(el, 'data-fgb', 'leaf');
