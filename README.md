@@ -7,7 +7,7 @@ A Tampermonkey / Violentmonkey userscript for [Torn](https://www.torn.com) that 
 - **Pictures on or off**: the picture button hides or shows them. **List view** off brings back Torn's own layout and sort bar.
 - **Profit on every item**: what you would make reselling it, using market values from [TornW3B](https://weav3r.dev/). It adds up with the quantity you are buying, and shows again on the Yes row.
 - **Easy flips**: one press sorts by Torn's Delta, biggest discount first, and dims everything that is not worth flipping.
-- **Pawn Hub**: if you sell plushies and flowers to [Pawn Hub](https://z0cl.eu/PawnHub/index.php), say so in the settings and choose regular or premium. Profit on those items then uses its prices, marked PH. Items it has too many of say Overstock and never count as easy flips.
+- **Pawn Hub**: if you sell plushies and flowers to [Pawn Hub](https://z0cl.eu/PawnHub/index.php), say so in the settings and choose regular or premium. Profit on those items then uses its prices, marked PH. Any profit there counts as an easy flip, whatever your minimums are. Items it has too many of say Overstock and never count as easy flips.
 - **$1 listings**: Torn opens each one to a few players picked at random. Ones that are not open to you say Locked and cannot be pressed; ones that are count as easy flips.
 - **Not enough money**: the row shakes once with a red outline instead of showing Torn's message.
 - **Settings**: where you sell (bazaar or item market), your price as a percentage of market value, the item market fee, what counts as an easy flip, and your own percentage for particular items.

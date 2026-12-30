@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.5.0
+// @version      1.5.1
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -464,7 +464,7 @@
             + '<span data-fee>Fee</span><div data-fee><input id="fgb-fee" inputmode="decimal" autocomplete="off" aria-label="Item market fee, percent"><label for="fgb-fee">%</label><small>5 normally, 15 if you list anonymously</small></div>'
             + '<span>Pawn Hub</span><div role="group" aria-label="Do you sell to Pawn Hub?"><small>Do you sell plushies and flowers to Pawn Hub?</small><button type="button" data-pawn="no">No</button><button type="button" data-pawn="yes">Yes</button></div>'
             + '<span data-tier-row>Pawn Hub prices</span><div data-tier-row role="group" aria-label="Your Pawn Hub prices"><button type="button" data-tier="regular">Regular</button><button type="button" data-tier="premium">Premium</button><small data-pawn-status></small></div>'
-            + '<span>Easy flip</span><div><label for="fgb-return">At least</label><input id="fgb-return" inputmode="decimal" autocomplete="off" aria-label="Smallest return, percent"><label for="fgb-return">% return and $</label><input id="fgb-profit" data-money inputmode="numeric" autocomplete="off" aria-label="Smallest profit on each item, dollars"><label for="fgb-profit">profit each</label></div>'
+            + '<span>Easy flip</span><div><label for="fgb-return">At least</label><input id="fgb-return" inputmode="decimal" autocomplete="off" aria-label="Smallest return, percent"><label for="fgb-return">% return and $</label><input id="fgb-profit" data-money inputmode="numeric" autocomplete="off" aria-label="Smallest profit on each item, dollars"><label for="fgb-profit">profit each</label><small data-tier-row>Any profit counts at Pawn Hub</small></div>'
             + '<span>Item prices</span><div><input id="fgb-item" data-wide autocomplete="off" placeholder="Item name" aria-label="Item name" list="fgb-names"><datalist id="fgb-names"></datalist><input id="fgb-item-percent" inputmode="decimal" autocomplete="off" placeholder="99" aria-label="Your price for this item, percent of market value"><label for="fgb-item-percent">%</label><button type="button" data-set="add" data-solid>Add</button></div>'
             + '<span data-own></span><div data-own></div>'
             + '<span>Example</span><div><span>Worth $10,000, bought for $5,000: <strong data-example></strong></span></div>';
@@ -1160,7 +1160,8 @@
                 // One on the list, all of them once you have chosen how many.
                 let count = amountIn(step.input ?? { value: '1' });
                 profitText = step.name === 'buy' ? outcome(profit.each * count) + (profit.pawn ? ' at Pawn Hub' : '') : (profit.pawn ? 'PH ' : '') + signed(profit.each);
-                grade = flipGrade(profit.each, cost);
+                // Pawn Hub is a sure sale, so any profit there is an easy flip, whatever the minimums say.
+                grade = profit.pawn && profit.each > 0 ? 'yes' : flipGrade(profit.each, cost);
             } else if (step.name === 'idle' && flip.show && (hasValues() || hasPawn())){
                 profitText = '\u2013';
                 // Open to you at $1: worth having even when nobody knows its value.
