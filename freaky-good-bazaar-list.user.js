@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.6.4
+// @version      1.6.5
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -66,7 +66,6 @@
 .fgb-shop-search:focus-within{outline:2px solid var(--fgb-focus);outline-offset:-2px}
 .fgb-shop-search input{all:unset;flex:1 1 0;min-width:0;height:100%;color:var(--fgb-text);font:400 13px/16px var(--fgb-font)}
 .fgb-shop-search input::placeholder{color:var(--fgb-muted);opacity:1}
-.fgb-shop-bar .fgb-shop-flips{min-width:76px}
 .fgb-shop-bar .fgb-shop-flips[aria-pressed=true]{background:var(--fgb-go);color:#fff}
 .fgb-shop-views{display:flex;gap:2px;flex:none;margin-left:auto}
 .fgb-shop-bar .fgb-shop-views button{width:32px;padding:0;color:var(--fgb-muted)}
@@ -275,13 +274,6 @@
         }
     }
 
-    function saveSetting(key, on){
-        try {
-            localStorage.setItem(key, on ? '1' : '0');
-        } catch (error) {
-            // Blocked storage: the choice still holds until the page reloads.
-        }
-    }
 
     // Your own Add Items and Manage tabs are left alone.
     function isBrowsing(){
@@ -308,7 +300,6 @@
     const RETRY_MS = 60 * 1000;
     const flip = Object.assign({ show: true, sell: 'bazaar', bazaar: 99, market: 100, fee: 5, minReturn: 5, minProfit: 0, pawn: false, tier: 'regular', flips: false, items: {} }, readStored(FLIP_KEY));
     // Stays as you left it on every bazaar. Opening a page never presses Torn's sort: only you do that.
-    let flipsOn = flip.flips && flip.show;
     let settingsOpen = false;
     const values = Object.assign({ at: 0, byName: {} }, readStored(VALUES_KEY), { key: VALUES_KEY, url: VALUES_URL, nextTry: 0, failed: false, read: readValues });
     const pawn = Object.assign({ at: 0, byName: {} }, readStored(PAWN_KEY), { key: PAWN_KEY, url: PAWN_URL, nextTry: 0, failed: false, read: readPawn });
@@ -395,6 +386,14 @@
         }
     }
 
+    function flipsOn(){
+        return flip.flips && flip.show;
+    }
+
+    function hasPrices(){
+        return flip.show && (hasValues() || hasPawn());
+    }
+
     function hasPawn(){
         return flip.pawn && Date.now() - pawn.at < PAWN_MAX_MS;
     }
@@ -468,14 +467,10 @@
     // more than one press of Torn's Delta for one press here.
     function pressFlips(){
         const sort = canSortFlips();
-        flipsOn = !flipsOn || sort;
-        flip.flips = flipsOn;
-        if (flipsOn && !flip.show){
-            flip.show = true;
-            updateSettings();
-        }
+        flip.flips = !flipsOn() || sort;
+        flip.show = flip.show || flip.flips;
         store(FLIP_KEY, flip);
-        if (flipsOn && sort){
+        if (flip.flips && sort){
             pressSort('Delta');
         }
         layoutShop();
@@ -486,11 +481,7 @@
         button.type = 'button';
         button.className = 'fgb-shop-more';
         button.textContent = 'Sort flips to bring up the ones further down';
-        button.addEventListener('click', function(){
-            if (flipsOn && canSortFlips()){
-                pressFlips();
-            }
-        });
+        button.addEventListener('click', pressFlips);
         return button;
     }
 
@@ -561,7 +552,6 @@
                 changed();
             } else if (button.dataset.set === 'show'){
                 flip.show = !flip.show;
-                flipsOn = flip.flips && flip.show;
                 changed();
             } else if (button.dataset.set === 'add'){
                 addItem();
@@ -580,7 +570,7 @@
     // Fields being typed in are left alone.
     function updateSettings(){
         const box = document.querySelector('.fgb-shop-settings');
-        if (box == null){
+        if (box == null || !settingsOpen){
             return;
         }
         const put = function(id, value){
@@ -616,8 +606,7 @@
             : values.failed && !hasValues() ? 'Could not reach TornW3B, trying again soon'
             : !hasValues() ? 'Getting market values from TornW3B'
             : 'Market values from TornW3B, ' + (minutes < 1 ? 'just updated' : 'updated ' + minutes + ' min ago'));
-        const worth = Math.floor(10000 * flip[flip.sell] / 100);
-        say(box.querySelector('[data-example]'), signed((flip.sell === 'market' ? Math.floor(worth * (100 - flip.fee) / 100) : worth) - 5000));
+        say(box.querySelector('[data-example]'), signed(resale(10000, '') - 5000));
         const names = Object.keys(flip.items).sort();
         const own = box.querySelector('div[data-own]');
         const key = JSON.stringify(flip.items);
@@ -636,7 +625,7 @@
         }
         box.querySelectorAll('[data-own]').forEach(function(el){ el.hidden = names.length === 0; });
         const list = box.querySelector('datalist');
-        if (list.dataset.at !== String(values.at) && settingsOpen){
+        if (list.dataset.at !== String(values.at) ){
             list.dataset.at = String(values.at);
             list.replaceChildren(...Object.keys(values.byName).map(function(name){
                 const option = document.createElement('option');
@@ -747,8 +736,6 @@
         }
     }
 
-    const FLIPS_TITLE = 'Pawn Hub first if you use it, then best returns, with everything that is not an easy flip dimmed';
-
     function buildBar(){
         const bar = document.createElement('div');
         bar.className = 'fgb-shop-bar';
@@ -778,10 +765,10 @@
         const views = document.createElement('div');
         views.className = 'fgb-shop-views';
         const pictures = buildToggle('picture', 'Item pictures', function(){ return picturesOn; },
-            function(on){ picturesOn = on; saveSetting(PICTURES_KEY, on); });
+            function(on){ picturesOn = on; store(PICTURES_KEY, on ? 1 : 0); });
         pictures.classList.add('fgb-shop-pictures');
         views.append(pictures, buildToggle('list', 'List view', function(){ return listOn; },
-            function(on){ listOn = on; saveSetting(LIST_KEY, on); }));
+            function(on){ listOn = on; store(LIST_KEY, on ? 1 : 0); }));
         const settings = buildToggle('settings', 'Profit settings', function(){ return settingsOpen; },
             function(on){ settingsOpen = on; });
         settings.classList.add('fgb-shop-gear');
@@ -790,7 +777,7 @@
         flips.type = 'button';
         flips.className = 'fgb-shop-flips';
         flips.textContent = 'Easy flips';
-        flips.title = FLIPS_TITLE;
+        flips.title = 'Pawn Hub first if you use it, then best returns, with everything that is not an easy flip dimmed';
         flips.addEventListener('click', pressFlips);
         bar.append(flips, sort, search, views);
         return bar;
@@ -875,15 +862,10 @@
         bar.querySelector('.fgb-shop-gear').hidden = !showColumns;
         const flips = bar.querySelector('.fgb-shop-flips');
         flips.hidden = !showColumns;
-        if (flips.getAttribute('aria-pressed') !== String(flipsOn)){
-            flips.setAttribute('aria-pressed', String(flipsOn));
+        if (flips.getAttribute('aria-pressed') !== String(flipsOn())){
+            flips.setAttribute('aria-pressed', String(flipsOn()));
         }
-        const flipsText = flipsOn && canSortFlips() ? 'Sort flips' : 'Easy flips';
-        if (flips.textContent !== flipsText){
-            flips.textContent = flipsText;
-            flips.title = flipsText === 'Sort flips' ? 'Sort this bazaar to bring up the flips further down' : FLIPS_TITLE;
-        }
-        more.hidden = !(showColumns && flipsOn && canSortFlips());
+        more.hidden = !(showColumns && flipsOn() && canSortFlips());
         settings.hidden = !(showColumns && settingsOpen);
         updateSettings();
     }
@@ -952,8 +934,8 @@
         }
         setMark(document.documentElement, 'data-fgb-pictures', picturesOn ? 'on' : 'off');
         refreshValues();
-        setMark(document.documentElement, 'data-fgb-profits', flip.show && (hasValues() || hasPawn()) ? '1' : null);
-        setMark(document.documentElement, 'data-fgb-flips', flipsOn && flip.show && (hasValues() || hasPawn()) ? '1' : null);
+        setMark(document.documentElement, 'data-fgb-profits', hasPrices() ? '1' : null);
+        setMark(document.documentElement, 'data-fgb-flips', flipsOn() && hasPrices() ? '1' : null);
         groups.forEach(function(group){
             setMark(group, 'data-fgb-group', '1');
             if (group.style.getPropertyValue('--fgb-h') !== height + 'px'){
@@ -965,8 +947,9 @@
     }
 
     // With Easy flips on: anything Pawn Hub pays you a profit on, then the other easy flips, each with the
-    // best return first, then the rest as Torn has it, then $1 listings locked to you. Only rows Torn has already drawn can move, and only while the top of
-    // the list is among them: further down, rows moved up would end up above the screen, out of sight.
+    // best return first, then the rest as Torn has it, then $1 listings locked to you. Only rows Torn has
+    // already drawn can move, and only while the top of the list is among them: further down, rows moved
+    // up would end up above the screen, out of sight.
     const PAWN = 0;
     const FLIP = 1;
     const PLAIN = 2;
@@ -1109,8 +1092,8 @@
 
     // Used only when Torn's own question cannot be read.
     function describePurchase(bought){
-        const amount = parseInt(bought.input.value.replace(/\D/g, ''), 10);
-        if (!(amount > 0)){
+        const amount = amountIn(bought.input);
+        if (amount === 0){
             return 'Buy ' + bought.name + '?';
         }
         return 'Buy ' + amount.toLocaleString('en-US') + ' x ' + bought.name
@@ -1302,7 +1285,7 @@
             gain = profit?.each != null ? profit.each / cost : cost === 1 ? Infinity : 0;
             if (step.locked){
                 // Not for sale to you, so there is no profit to show.
-                profitText = flip.show && (hasValues() || hasPawn()) ? '\u2013' : null;
+                profitText = hasPrices() ? '\u2013' : null;
                 grade = 'loss';
             } else if (profit != null && profit.over && step.name === 'idle'){
                 // Pawn Hub is not taking these now, so never an easy flip.
@@ -1314,7 +1297,7 @@
                 profitText = step.name === 'buy' ? outcome(profit.each * count) + (profit.pawn ? ' at Pawn Hub' : '') : (profit.pawn ? 'PH ' : '') + signed(profit.each);
                 // Pawn Hub is a sure sale, so any profit there is an easy flip, whatever the minimums say.
                 grade = profit.pawn && profit.each > 0 ? 'yes' : flipGrade(profit.each, cost);
-            } else if (step.name === 'idle' && flip.show && (hasValues() || hasPawn())){
+            } else if (step.name === 'idle' && hasPrices()){
                 profitText = '\u2013';
                 // Open to you at $1: worth having even when nobody knows its value.
                 grade = cost === 1 ? 'yes' : 'loss';
@@ -1347,12 +1330,6 @@
                 && !Array.from(marks.entries()).some(function(one){ return one[1]['data-fgb-part'] === 'stats' && one[0].contains(el); })){
                 part(el, 'stats');
                 Array.from(el.children).forEach(flatten);
-                return;
-            }
-            // On a normal row, a link or button with no words is Torn's too, unless it is the info button.
-            if (step.name === 'idle' && !holdsPart && shopLabel(el) === '' && el.matches('button,a,[role=button]')
-                && !el.matches('[class*=controlPanelButton]') && el.querySelector('[class*=controlPanelButton]') == null){
-                mark(el, 'data-fgb', 'hide');
                 return;
             }
             // Empty pieces are Torn's backdrops (a black box on the live page), except for small icons

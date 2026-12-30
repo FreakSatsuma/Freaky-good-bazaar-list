@@ -1,16 +1,26 @@
 const {chromium}=require('playwright');const fs=require('fs');const S=__dirname;
 const js=fs.readFileSync(S+'/../freaky-good-bazaar-list.user.js','utf8');const html=fs.readFileSync(S+'/bazaar-mock.html','utf8');
+// Every line printed is a result. They are compared with expected.txt (order aside), and any difference
+// fails the run. After a change that is meant to alter results: node test/run.js --update
+const results=[];const print=console.log;console.log=(...line)=>results.push(line.map(String).join(' ').trim());
+const finish=()=>{const file=S+'/expected.txt',now=results.sort();
+ if(process.argv.includes('--update')){fs.writeFileSync(file,now.join('\n')+'\n');return print('Saved',now.length,'results')}
+ const left=fs.readFileSync(file,'utf8').trim().split('\n'),extra=now.filter(x=>{const i=left.indexOf(x);if(i<0)return true;left.splice(i,1)});
+ left.forEach(x=>print('expected:',x));extra.forEach(x=>print('got:     ',x));print(left.length||extra.length?'FAIL':'PASS',now.length-extra.length+'/'+(now.length+left.length));process.exitCode=left.length||extra.length?1:0};
+// Independent parts, a few at a time.
 (async()=>{const b=await chromium.launch();
-let pawnAsked=0;const PAWN=JSON.stringify({prices:Object.fromEntries([['Camel Plushie',73900,73950,false],['Panda Plushie',49800,49950,true],['Dahlia',3500,3650,false],['Orchid',4400,4450,false]].map(([name,regular_price,premium_price,overstock],i)=>[i,{name,regular_price,premium_price,overstock}]))});
-let asked=0;const NAMES=['Skirt','Boob Tube','Towel','Turtleneck','Microwave','Scrap Metal','Notepad','Shampoo','Television','Halterneck','Soap on a Rope','CD Player','Floor Cleaner','Spoon','Trout','Samurai Sword','Capri Pants'];
+const PAWN=JSON.stringify({prices:Object.fromEntries([['Camel Plushie',73900,73950,false],['Panda Plushie',49800,49950,true],['Dahlia',3500,3650,false],['Orchid',4400,4450,false]].map(([name,regular_price,premium_price,overstock],i)=>[i,{name,regular_price,premium_price,overstock}]))});
+const NAMES=['Skirt','Boob Tube','Towel','Turtleneck','Microwave','Scrap Metal','Notepad','Shampoo','Television','Halterneck','Soap on a Rope','CD Player','Floor Cleaner','Spoon','Trout','Samurai Sword','Capri Pants'];
 const VALUES=JSON.stringify({items:[{item_name:'Camel Plushie',market_price:73345},{item_name:'Panda Plushie',market_price:49396},{item_name:'Dahlia',market_price:3448}].concat(NAMES.map((n,i)=>({item_id:i+1,item_name:n,market_price:[550,1000,830,1000,1375][i%5]*(i<5?1:4)})))});
-const go=async(q,vp)=>{const p=await b.newPage({viewport:{width:1300,height:700}});p.setDefaultTimeout(3000);p.on('pageerror',e=>console.log('ERR',q,e.message));
+const go=async(q,vp)=>{const p=await b.newPage({viewport:{width:1300,height:700}});p.setDefaultTimeout(8000);p.asked=0;p.pawnAsked=0;p.on('pageerror',e=>console.log('ERR',q,e.message));
  await p.route('**/*',r=>r.request().url().includes('bazaar.php')?r.fulfill({contentType:'text/html',body:html})
- :r.request().url()==='https://z0cl.eu/PawnHub/api.php?selections=prices'?(pawnAsked++,q.includes('phdown')?r.abort():r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:PAWN})):r.request().url()==='https://weav3r.dev/api/marketplace'?(asked++,q.includes('w3bdown')?r.abort():r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:VALUES})):r.abort());
+ :r.request().url()==='https://z0cl.eu/PawnHub/api.php?selections=prices'?(p.pawnAsked++,q.includes('phdown')?r.abort():r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:PAWN})):r.request().url()==='https://weav3r.dev/api/marketplace'?(p.asked++,q.includes('w3bdown')?r.abort():r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:VALUES})):r.abort());
 
  if(vp)await p.setViewportSize(vp);await p.goto('https://www.torn.com/bazaar.php?userId=1'+q+'#/');await p.addScriptTag({content:js});await p.waitForTimeout(400);
 return p};
 const cols=p=>p.evaluate(()=>{const r=[...document.querySelectorAll('.item___G')].map(e=>e.getBoundingClientRect());return {lefts:[...new Set(r.map(x=>x.left))],heights:[...new Set(r.map(x=>x.height))],ordered:r.every((x,i)=>!i||x.top>=r[i-1].bottom-1&&x.top-r[i-1].bottom<4)}});
+const jobs=[];
+jobs.push(async()=>{
 await Promise.all(['','&hover=1','&btn=1&replace=1'].map(async(q,i)=>{const p=await go(q);console.log(q||'base',JSON.stringify(await cols(p)));
  if(!i)await p.screenshot({path:S+'/1.png'});
  const x=1150,y=await p.evaluate(()=>document.querySelector('.item___G').getBoundingClientRect().top)+26.33*13+13; // fixed mouse spot
@@ -29,8 +39,12 @@ await Promise.all(['','&hover=1','&btn=1&replace=1'].map(async(q,i)=>{const p=aw
  // loop check
  await p.click('[aria-label="List view"]');const m=await p.evaluate(()=>new Promise(r=>{let n=0;new MutationObserver(x=>n+=x.length).observe(document.querySelector('#bazaarRoot'),{attributes:true,subtree:true,childList:true});setTimeout(()=>r(n),500)}));console.log('idle mutations',m);
 }));
+});
+jobs.push(async()=>{
 for(const q of ['&n=1','&n=2','&cols=1','&n=4']){const p=await go(q);console.log(q,JSON.stringify(await cols(p)))}
+});
 // problems seen on live Torn
+jobs.push(async()=>{
 {const p=await go('&mute=1');
  console.log('live',JSON.stringify(await p.evaluate(()=>{const L=e=>Math.round(e.getBoundingClientRect().left);const row=document.querySelector('.item___G');const h=document.querySelectorAll('.fgb-shop-head span');const R=[...document.querySelectorAll('.item___G')].map(e=>e.getBoundingClientRect());
   const text=e=>{const r=document.createRange();r.selectNodeContents(e);return Math.round(r.getBoundingClientRect().left)};
@@ -44,19 +58,25 @@ for(const q of ['&n=1','&n=2','&cols=1','&n=4']){const p=await go(q);console.log
  // rows Torn draws inside an animation frame must be laid out before that frame is painted
  console.log('flash',await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>{for(const k in kept)delete kept[k];set(null,null);Promise.resolve().then(()=>Promise.resolve()).then(()=>r([...document.querySelectorAll('.item___G')].filter(e=>!e.dataset.fgbItem).length))}))));
 }
+});
 // the black box, in every place Torn might keep it
+jobs.push(async()=>{
 {const p=await go('&n=30');console.log('boxes',JSON.stringify(await p.evaluate(async()=>{const out={};const ways={hiddenText:'<div class="bx" style="width:100px;height:50px;background:#000;color:transparent">x y</div>',inLink:'<a href="#"><canvas class="bx" width="100" height="50"></canvas></a>',inButton:'<button class="bx" style="width:100px;height:50px;background:#000"></button>',inBonus:'<div class="bonuses___b"><canvas class="bx" width="100" height="50"></canvas></div>',inBonusDiv:'<div class="bonuses___b"><i class="bx" style="display:block;width:100px;height:50px;background:#000"></i></div>',plain:'<div class="bx" style="width:100px;height:50px;background:#000"></div>'};
  for(const k in ways){const bar=document.querySelectorAll('.imgBar___D')[14];bar.insertAdjacentHTML('beforeend',ways[k]);for(let i=0;i<3;i++){await new Promise(r=>setTimeout(r,30));bar.classList.toggle('z')}const b=bar.querySelector('.bx');out[k]=b.offsetWidth;(b.closest('a,.bonuses___b:not(:has(span))')||b).remove()}
  const st=document.querySelectorAll('.imgBar___D')[14];out.weaponIcons=[...st.querySelectorAll('.dmg___i')].map(e=>e.offsetWidth);out.eye=st.querySelector('.controlPanelButton___R').offsetWidth;return out})))}
+});
 // Torn touches the page about twice a second: a re-check must not move or restyle anything
-for(const [q,vp] of [['&n=30'],['&n=30&hover=1'],['&n=30&dollar=1'],['&n=30&cols=1',{width:390,height:740}],['&n=30&cols=2',{width:390,height:740}]])for(const st of [null,'buy','confirm']){const p=await go(q,vp);console.log('steady',q,st,await p.evaluate(async st=>{if(st)set(15,st);await new Promise(r=>setTimeout(r,650));
+for(const [q,vp] of [['&n=30'],['&n=30&hover=1'],['&n=30&dollar=1'],['&n=30&cols=1',{width:390,height:740}],['&n=30&cols=2',{width:390,height:740}]])for(const st of [null,'buy','confirm'])jobs.push(async()=>{const p=await go(q,vp);console.log('steady',q,st,await p.evaluate(async st=>{if(st)set(15,st);await new Promise(r=>setTimeout(r,650));
  const snap=()=>[...document.querySelectorAll('.item___G, .item___G *')].map(e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height,getComputedStyle(e).color,[...e.attributes].filter(a=>a.name.startsWith('data-fgb')).map(a=>a.name+a.value)].join()});
- const first=snap();let moved=0;for(let i=0;i<5;i++){document.querySelector('#bazaarRoot').classList.toggle('tick');await new Promise(r=>setTimeout(r,30));moved+=snap().filter((x,j)=>x!==first[j]).length}return moved},st));await p.close()}
+ const first=snap();let moved=0;for(let i=0;i<5;i++){document.querySelector('#bazaarRoot').classList.toggle('tick');await new Promise(r=>setTimeout(r,30));moved+=snap().filter((x,j)=>x!==first[j]).length}return moved},st));await p.close()})
 // the row under the mouse lights up wherever the mouse is on it, and looks the same throughout
+jobs.push(async()=>{
 {const p=await go('&n=30');const b=await p.evaluate(()=>{const r=[...document.querySelectorAll('.item___G')].map(e=>e.getBoundingClientRect());return {top:r[0].top,bottom:r[8].bottom}});let wrong=0,seen=0;const looks=new Set();
  for(const x of [440,520,700,900,1070,1105,1160])for(let y=Math.ceil(b.top)+1;y<b.bottom-1;y+=x===700?1:7){await p.mouse.move(x,y);const o=await p.evaluate(([x,y])=>{const lit=[...document.querySelectorAll('.item___G')].filter(e=>getComputedStyle(e).backgroundColor==='rgb(48, 48, 54)');const e=lit[0],r=e?.getBoundingClientRect(),i=e?.querySelector('img');return {ok:lit.length===1&&r.top<=y+1&&r.bottom>=y-1,look:i&&[getComputedStyle(i).borderWidth,i.offsetWidth,getComputedStyle(e.querySelector('svg')).opacity].join()}},[x,y]);seen++;if(!o.ok)wrong++;looks.add(o.look)}
  console.log('hover: spots',seen,'wrong',wrong,'looks',JSON.stringify([...looks]));await p.mouse.move(700,b.top+100);await p.screenshot({path:S+'/hover.png',clip:{x:410,y:0,width:800,height:300}})}
+});
 // profit: Skirt costs 275 and is worth 550; Towel 825/830; Boob Tube 550/1,000
+jobs.push(async()=>{
 {const p=await go('&n=30');const row=i=>p.evaluate(i=>{const e=document.querySelectorAll('.item___G')[i];return [e.dataset.fgbProfit,e.dataset.fgbFlip,getComputedStyle(e,'::before').content].join(' ')},i);
  console.log('profit bazaar 99%',await row(0),'|',await row(1),'|',await row(2),'| no value:',await row(17));
  console.log('profit heading lines up',await p.evaluate(()=>{const h=document.querySelector('.fgb-shop-head-profit').getBoundingClientRect(),e=document.querySelector('.item___G'),s=e.querySelector('.amount___K').getBoundingClientRect();return Math.round(h.right)===Math.round(s.left-12)}));
@@ -67,38 +87,50 @@ for(const [q,vp] of [['&n=30'],['&n=30&hover=1'],['&n=30&dollar=1'],['&n=30&cols
  await p.click('.fgb-shop-flips');await p.waitForTimeout(80);console.log('flips',await p.evaluate(()=>[document.querySelector('.fgb-shop-sort [aria-pressed=true]').dataset.word,presses,...[0,1,2].map(i=>getComputedStyle(document.querySelectorAll('.item___G')[i]).opacity)].join()));await p.mouse.move(5,5);await p.screenshot({path:S+'/flips.png'});await p.click('.fgb-shop-flips');
  await p.evaluate(()=>set(2,'buy'));await p.waitForTimeout(60);const one=await row(1);await p.fill('.buyAmountInput___i','1');await p.waitForTimeout(60);const b1=await row(1);await p.fill('.buyAmountInput___i','2');await p.waitForTimeout(60);console.log('stacks',one,'|',b1,'|',await row(1));await p.screenshot({path:S+'/profit-buy.png'});
  await p.evaluate(()=>set(2,'confirm'));await p.waitForTimeout(450);console.log('on Yes',await p.evaluate(()=>document.querySelector('[data-fgb-msg]').dataset.fgbMsg));await p.screenshot({path:S+'/profit-yes.png'});
- const before=asked;await p.reload();await p.addScriptTag({content:js});await p.waitForTimeout(200);console.log('reload asks again:',asked-before,await row(0));
+ const before=p.asked;await p.reload();await p.addScriptTag({content:js});await p.waitForTimeout(200);console.log('reload asks again:',p.asked-before,await row(0));
  await p.click('[aria-label="Profit settings"]');await p.click('[data-set=show]');console.log('hidden',await row(0),await p.evaluate(()=>document.documentElement.hasAttribute('data-fgb-profits')))}
-{const p=await go('&n=30&w3bdown=1');console.log('TornW3B down',await p.evaluate(()=>[document.querySelectorAll('[data-fgb-profit]').length,document.querySelectorAll('[data-fgb-item=idle]').length,document.querySelector('[data-status]').textContent].join()))}
+{const p=await go('&n=30&w3bdown=1');await p.click('[aria-label="Profit settings"]');console.log('TornW3B down',await p.evaluate(()=>[document.querySelectorAll('[data-fgb-profit]').length,document.querySelectorAll('[data-fgb-item=idle]').length,document.querySelector('[data-status]').textContent].join()))}
+});
 // $1 listings: 0 locked, 1 open to you, 2 locked with no cart at all, 17 open but of unknown value
+jobs.push(async()=>{
 for(const q of ['&n=30&dollar=1','&n=30&dollar=1&hover=1']){const p=await go(q);console.log('dollar',q,await p.evaluate(()=>[0,1,2,17].map(i=>{const e=document.querySelectorAll('.item___G')[i],a=e.querySelector('[data-fgb-part=act],[data-fgb-spot]');return [e.dataset.fgbProfit,e.dataset.fgbFlip,a&&getComputedStyle(a,'::after').content].join(' ')}).join(' | ')));
  const y=await p.evaluate(()=>{const r=document.querySelector('.item___G').getBoundingClientRect();return r.top+13});await p.mouse.click(1160,y);await p.waitForTimeout(80);const locked=(await p.evaluate(()=>S())).step;await p.mouse.move(1160,y+26.66);await p.waitForTimeout(80);await p.mouse.click(1160,y+26.66);await p.waitForTimeout(80);console.log(' columns line up:',await p.evaluate(()=>{const v=[...document.querySelectorAll('.item___G')];const x=q=>new Set(v.slice(0,6).filter(e=>e.querySelector('[data-fgb=leaf][class*=controlPanelButton]')).map(e=>Math.round(e.querySelector(q).getBoundingClientRect().left))).size;return x('.price___d')<=1}),'press locked:',locked,'press open:',(await p.evaluate(()=>S())).step);
  await p.evaluate(()=>set(null,null));await p.click('.fgb-shop-flips');await p.mouse.move(5,5);await p.waitForTimeout(80);if(q.includes('hover'))continue;await p.screenshot({path:S+'/dollar.png',clip:{x:410,y:0,width:800,height:300}})}
+});
 // pressing Yes without the money: Torn's usual words, words we do not know, straight back to the row, form left open
+jobs.push(async()=>{
 await Promise.all([['words',1],['odd',1],['idle',1],['form',1],['words',1,'&mute=1'],['words',1,'&cols=1',{width:390,height:740}],['rich',0]].map(async([w,want,extra,vp])=>{const p=await go('&n=30&poor='+w+(want?'&cash=100':'')+(extra||''),vp);
  await p.evaluate(()=>{window.shakes=0;new MutationObserver(m=>m.forEach(x=>{if(x.target.hasAttribute('data-fgb-shake')){shakes++;window.shook=[...document.querySelectorAll('.item___G')].indexOf(x.target)}})).observe(document.body,{subtree:true,attributes:true,attributeFilter:['data-fgb-shake']})});
  await p.evaluate(()=>set(2,'buy'));await p.waitForTimeout(80);await p.locator('[data-fgb-item=buy] [data-fgb-part=act]').click();await p.waitForTimeout(450);const early=await p.evaluate(()=>shakes);await p.locator('[data-fgb-item=confirm] [data-fgb-part=act]').click();await p.waitForTimeout(260);
- const o=await p.evaluate(()=>{const e=document.querySelectorAll('.item___G')[1];return [e.dataset.fgbItem,JSON.stringify(e.dataset.fgbMsg||''),'visible error:'+[...e.querySelectorAll('*')].some(x=>/enough|completed/.test([...x.childNodes].filter(n=>n.nodeType===3).map(n=>n.nodeValue).join(''))&&x.getClientRects().length>0&&getComputedStyle(x).fontSize!=='0px'),getComputedStyle(e).animationName].join(' ')});
+ const o=await p.evaluate(()=>{const e=document.querySelectorAll('.item___G')[1];return [e.dataset.fgbItem,JSON.stringify(e.dataset.fgbMsg||''),'visible error:'+[...e.querySelectorAll('*')].some(x=>/enough|completed/.test([...x.childNodes].filter(n=>n.nodeType===3).map(n=>n.nodeValue).join(''))&&x.getClientRects().length>0&&getComputedStyle(x).fontSize!=='0px')].join(' ')});
  if(w==='words')await p.screenshot({path:S+'/short'+(vp?'-phone':'')+'.png',clip:{x:vp?0:410,y:0,width:vp?390:800,height:300}});
  for(let i=0;i<4;i++){await p.evaluate(()=>document.querySelector('#bazaarRoot').classList.toggle('z'));await p.waitForTimeout(300)}
  console.log('short of money',w,extra||'',o,'| before Yes',early,'shakes',await p.evaluate(()=>shakes),'row',await p.evaluate(()=>window.shook??'-'),'left on',await p.evaluate(()=>document.querySelectorAll('[data-fgb-shake]').length));
  if(w==='words'){await p.locator('[data-fgb-item=note] [data-fgb-part=act]').click();await p.waitForTimeout(60);console.log(' closed',extra||'',await p.evaluate(()=>S().step))}await p.close()}));
+});
 // Pawn Hub: Camel 73,000, Panda 40,000 (overstocked), Dahlia 3,520, Orchid 4,500, then ordinary items
+jobs.push(async()=>{
 {const p=await go('&n=30&plush=1');const rows=()=>p.evaluate(()=>[0,1,2,3,4].map(i=>{const e=document.querySelectorAll('.item___G')[i];return e.dataset.fgbProfit+' '+e.dataset.fgbFlip}).join(' | '));
- console.log('pawn not used',pawnAsked,await rows());await p.click('[aria-label="Profit settings"]');console.log('pawn tier asked first:',await p.locator('[data-tier=premium]').isVisible());
+ console.log('pawn not used',p.pawnAsked,await rows());await p.click('[aria-label="Profit settings"]');console.log('pawn tier asked first:',await p.locator('[data-tier=premium]').isVisible());
  await p.click('[data-pawn=yes]');await p.waitForTimeout(150);console.log('pawn regular',await rows());await p.click('[data-tier=premium]');console.log('pawn premium',await rows(),'|',await p.textContent('[data-pawn-status]'));await p.mouse.move(5,5);await p.screenshot({path:S+'/pawn.png'});
  await p.fill('#fgb-item','Camel Plushie');await p.fill('#fgb-item-percent','110');await p.click('[data-set=add]');console.log('pawn own price first',await rows());await p.click('[data-remove]');
  await p.click('[aria-label="Profit settings"]');await p.click('.fgb-shop-flips');await p.mouse.move(5,5);await p.waitForTimeout(80);console.log('pawn dimmed',await p.evaluate(()=>[0,1,2,3].map(i=>getComputedStyle(document.querySelectorAll('.item___G')[i]).opacity).join()));
  for(const i of [1,2]){await p.evaluate(i=>set(i,'buy'),i);await p.waitForTimeout(80);const b=await p.evaluate(()=>document.querySelector('[data-fgb-item=buy]').dataset.fgbProfit);if(i===1)await p.screenshot({path:S+'/pawn-buy.png'});await p.evaluate(i=>set(i,'confirm'),i);await p.waitForTimeout(80);console.log('pawn buying 3:',b,'|',await p.evaluate(()=>document.querySelector('[data-fgb-msg]').dataset.fgbMsg))}
- const a=pawnAsked;await p.reload();await p.addScriptTag({content:js});await p.waitForTimeout(200);console.log('pawn kept after reload',await rows(),'asked again',pawnAsked-a);
+ const a=p.pawnAsked;await p.reload();await p.addScriptTag({content:js});await p.waitForTimeout(200);console.log('pawn kept after reload',await rows(),'asked again',p.pawnAsked-a);
  await p.evaluate(()=>{const k='freaky-good-bazaar-list-pawnhub',v=JSON.parse(localStorage.getItem(k));v.at-=40*60000;localStorage.setItem(k,JSON.stringify(v))});}
 {const p=await go('&n=30&plush=1&phdown=1');await p.click('[aria-label="Profit settings"]');await p.click('[data-pawn=yes]');await p.waitForTimeout(150);console.log('pawn down',await p.evaluate(()=>document.querySelector('.item___G').dataset.fgbProfit),await p.textContent('[data-pawn-status]'))}
+});
 // Easy flips stays on for the next bazaar, without pressing Torn's sort
+jobs.push(async()=>{
 {const p=await go('&n=30&plush=1');await p.click('.fgb-shop-flips');await p.waitForTimeout(60);await p.goto('https://www.torn.com/bazaar.php?userId=2&n=30&plush=1#/');await p.addScriptTag({content:js});await p.waitForTimeout(250);const st=()=>p.evaluate(()=>[document.querySelector('.fgb-shop-flips').getAttribute('aria-pressed'),'sorts pressed',presses,'moved',document.querySelectorAll('[data-fgb-moved]').length>0].join(' '));console.log('next bazaar',await st(),await p.textContent('.fgb-shop-flips'));await p.click('.fgb-shop-flips');await p.waitForTimeout(60);console.log('pressed once',await st(),await p.textContent('.fgb-shop-flips'));await p.click('.fgb-shop-flips');await p.waitForTimeout(60);console.log('pressed twice',await st(),await p.textContent('.fgb-shop-flips'));await p.reload();await p.addScriptTag({content:js});await p.waitForTimeout(250);console.log('turned off, next bazaar',await st())}
+});
 // the strip above the list: there when needed, one press, then gone
+jobs.push(async()=>{
 for(const vp of [undefined,{width:390,height:740}]){const p=await go('&n=151&plush=1'+(vp?'&cols=1':''),vp);const vis=()=>p.locator('.fgb-shop-more').isVisible();const a=await vis();await p.click('.fgb-shop-flips');await p.waitForTimeout(60);const b=await vis();await p.reload();await p.addScriptTag({content:js});await p.waitForTimeout(250);const c=await vis();await p.mouse.move(5,5);await p.screenshot({path:S+'/more'+(vp?'-phone':'')+'.png'});await p.click('.fgb-shop-more');await p.waitForTimeout(60);console.log('strip',vp?'phone':'desktop','off:',a,'just sorted:',b,'next bazaar:',c,'after press:',await vis(),'sorts pressed',await p.evaluate(()=>presses),'still on',await p.getAttribute('.fgb-shop-flips','aria-pressed'));
  await p.click('.fgb-shop-sort [data-word=Name]');await p.waitForTimeout(60);console.log(' sorted by name:',await vis());await p.click('.fgb-shop-sort [data-word=Name]');await p.evaluate(()=>scrollTo(0,0));await p.close()}
+});
 // your screenshot: a Pawn Hub item with a small Delta still comes first, and a row being bought never moves
+jobs.push(async()=>{
 {const p=await go('&n=90&plush=1');await p.click('[aria-label="Profit settings"]');await p.click('[data-pawn=yes]');await p.click('[data-tier=premium]');await p.click('[aria-label="Profit settings"]');await p.waitForTimeout(100);await p.click('.fgb-shop-flips');await p.waitForTimeout(100);
  const order=()=>p.evaluate(()=>[...document.querySelectorAll('.item___G')].map(e=>({e,t:e.getBoundingClientRect().top})).sort((a,b)=>a.t-b.t).map(({e})=>{const pr=+(e.querySelector('.price___d')?.firstChild.nodeValue||'').replace(/\D/g,'');const g=e.dataset.fgbProfit||'';return {n:e.querySelector('.name___B')?.textContent,yes:e.dataset.fgbFlip==='yes',ret:/\d/.test(g)?+g.replace(/[^\d]/g,'')/pr:0}}));
  const o=await order(),k=o.filter(x=>x.yes).length;const pawnN=o.filter(x=>x.yes&&/Camel|Dahlia/.test(x.n)).length;console.log('order: pawn hub above everything',o.slice(0,pawnN).every(x=>/Camel|Dahlia/.test(x.n)),'stacked rows',o.length-new Set(await p.evaluate(()=>[...document.querySelectorAll('.item___G')].map(e=>Math.round(e.getBoundingClientRect().top)))).size);
@@ -107,7 +139,9 @@ for(const vp of [undefined,{width:390,height:740}]){const p=await go('&n=151&plu
  const tops=[];for(let i=0;i<3;i++){await p.mouse.move(spot.x,spot.y);await p.mouse.down();await p.mouse.up();await p.waitForTimeout(i===2?40:420);tops.push(await p.evaluate(()=>{const e=document.querySelector('[data-fgb-item=buy],[data-fgb-item=confirm],[data-fgb-item=wait]');return Math.round(e.getBoundingClientRect().top)}))}
  await p.waitForTimeout(300);console.log('order: bought the row pressed',(await p.evaluate(()=>S().bought)).join()===spot.n,'moved while buying',tops.some(t=>Math.abs(t-spot.t)>1));
  await p.evaluate(()=>set(null,null));await p.evaluate(()=>scrollTo(0,1500));await p.waitForTimeout(100);console.log('order: further down, moved rows',await p.evaluate(()=>document.querySelectorAll('[data-fgb-moved]').length));await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(100);console.log('order: back at the top',(await order())[0].yes)}
+});
 // Easy flips over locked $1 rows: order on screen, no overlaps, the row you see is the row you press
+jobs.push(async()=>{
 await Promise.all([['&n=30&dollar=1'],['&dollar=many'],['&dollar=many&cols=1',{width:390,height:740}]].map(async([q,vp])=>{const p=await go(q,vp);await p.evaluate(()=>{window.cheers=[];new MutationObserver(m=>m.forEach(x=>{if(x.target.hasAttribute('data-fgb-cheer'))cheers.push(x.target.querySelector('.name___B').textContent)})).observe(document.body,{subtree:true,attributes:true,attributeFilter:['data-fgb-cheer']})});
  const look=()=>p.evaluate(()=>{const v=[...document.querySelectorAll('.item___G')].map(e=>({e,r:e.getBoundingClientRect()})).sort((a,b)=>a.r.top-b.r.top);const head=Math.max(0,document.querySelector('.fgb-shop-head').getBoundingClientRect().bottom);let hit=0,seen=0;v.forEach(({e,r})=>{const y=r.top+r.height/2;if(y>head&&y<innerHeight){seen++;if(document.elementFromPoint(r.left+200>innerWidth?r.left+100:r.left+200,y)?.closest('.item___G')===e)hit++}});
   return {first:v.slice(0,3).map(x=>x.e.querySelector('.name___B')?.textContent+(x.e.dataset.fgbLocked?' locked':x.e.dataset.fgbOpen?' open':'')),lockedAboveOpenRows:v.some((x,i)=>x.e.dataset.fgbLocked&&v.slice(i).some(y=>!y.e.dataset.fgbLocked)),gaps:v.slice(1).some((x,i)=>Math.abs(x.r.top-v[i].r.bottom)>1.1),hit:hit+'/'+seen}});
@@ -118,7 +152,9 @@ await Promise.all([['&n=30&dollar=1'],['&dollar=many'],['&dollar=many&cols=1',{w
  const top=await p.evaluate(()=>{const v=[...document.querySelectorAll('.item___G')].sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top)[1];const a=v.querySelector('[data-fgb-part=act]').getBoundingClientRect();return [v.querySelector('.name___B').textContent,a.left+20,a.top+a.height/2]});
  for(let i=0;i<2;i++){await p.mouse.move(top[1],top[2]);await p.mouse.down();await p.mouse.up();await p.waitForTimeout(450)}const c=await p.evaluate(()=>[...document.querySelectorAll('[data-fgb-msg]')].map(e=>e.dataset.fgbMsg).join());console.log(' bought from the same spot',q,c.includes(top[0]));await p.mouse.move(top[1],top[2]);await p.mouse.down();await p.mouse.up();await p.waitForTimeout(300);console.log(' ',q,'bought',(await p.evaluate(()=>S().bought)).join()===top[0],'shook',[...new Set(await p.evaluate(()=>cheers))].join());
  await p.evaluate(()=>set(null,null));await p.click('.fgb-shop-flips');await p.waitForTimeout(80);console.log(' off again',q,await p.evaluate(()=>document.querySelectorAll('[data-fgb-moved]').length));await p.close()}));
+});
 // sorting and searching through Torn's own bar
+jobs.push(async()=>{
 {const p=await go('');const st=()=>p.evaluate(()=>({first:document.querySelector('.item___G .name___B')?.textContent,on:document.querySelector('.fgb-shop-sort [aria-pressed=true]')?.getAttribute('aria-label'),presses,torn:document.querySelector('.bar___T').offsetHeight,rows:document.querySelectorAll('.item___G').length,search:document.querySelector('.fgb-shop-search input').value,focus:document.activeElement.tagName}));
  console.log('sort',JSON.stringify(await st()));
  for(const w of ['Cost','Cost','Name']){await p.click('.fgb-shop-sort [data-word='+w+']');await p.waitForTimeout(80);console.log('sort '+w,JSON.stringify(await st()))}
@@ -128,11 +164,15 @@ await Promise.all([['&n=30&dollar=1'],['&dollar=many'],['&dollar=many&cols=1',{w
  await p.click('[aria-label="List view"]');await p.waitForTimeout(80);console.log('list off, Torn bar height',(await st()).torn)}
 {const p=await go('&nobar=1');console.log('no Torn bar: sort hidden',await p.evaluate(()=>document.querySelector('.fgb-shop-sort').hidden&&document.querySelector('.title___T').offsetHeight>0))}
 {const p=await go('&light=1');console.log('light',await p.evaluate(()=>document.documentElement.hasAttribute('data-fgb-light')));await p.screenshot({path:S+'/light.png'})}
+});
 // phones and Torn PDA
+jobs.push(async()=>{
 for(const [w,c] of [[390,1],[390,2],[360,1],[390,3]]){const p=await go('&cols='+c,{width:w,height:740});
  const m=()=>p.evaluate(()=>{const over=[...document.querySelectorAll('.item___G')].slice(0,8).flatMap(e=>{const v=[...e.querySelectorAll('[data-fgb-part],[data-fgb=leaf]')].map(x=>[x,x.getBoundingClientRect()]).filter(x=>x[1].width&&x[1].height);const o=[];v.forEach(([a,A],i)=>v.slice(i+1).forEach(([b,B])=>{if(!a.contains(b)&&!b.contains(a)&&A.left<B.right-1&&B.left<A.right-1&&A.top<B.bottom-1&&B.top<A.bottom-1)o.push(a.className+'/'+b.className)}));return o});
   const a=document.querySelector('[data-fgb-part=act]')?.getBoundingClientRect();return {marked:document.querySelectorAll('[data-fgb-item]').length>0,side:document.documentElement.scrollWidth>innerWidth,overlaps:[...new Set(over)],act:a&&[Math.round(a.left),Math.round(a.width),Math.round(a.height)]}});
  console.log('phone',w,c,JSON.stringify(await m()));await p.screenshot({path:S+`/phone-${w}-${c}.png`});if(c===3)continue;if(c===1){await p.evaluate(()=>scrollTo(0,1000));await p.waitForTimeout(100);await p.screenshot({path:S+`/phone-${w}-weapon.png`});await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(100)}
  for(const st of ['buy','confirm']){await p.evaluate(s=>set(3,s),st);await p.waitForTimeout(450);console.log(' '+st,JSON.stringify((await m()).overlaps));await p.screenshot({path:S+`/phone-${w}-${c}-${st}.png`})}}
 const p=await go('');await p.evaluate(()=>{location.hash='#/add'});await p.waitForTimeout(300);console.log('add tab marks',await p.evaluate(()=>document.querySelectorAll('[data-fgb-item],.fgb-shop-bar,.fgb-shop-head').length));
-await b.close()})()
+
+});
+const work=async()=>{while(jobs.length)await jobs.shift()()};await Promise.all([1,2,3,4].map(work));await b.close();finish()})().catch(e=>{results.forEach(x=>print(x));print('FAIL',e.message);process.exit(1)})

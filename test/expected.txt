@@ -1,0 +1,127 @@
+&btn=1&replace=1 buy,confirm,done,,buy,confirm,done, {"open":null,"step":null,"bought":["Spoon"],"n":150} {"open":null,"step":null,"bought":["Spoon","Trout"],"n":149}
+&btn=1&replace=1 {"lefts":[420],"heights":[26.65625],"ordered":true}
+&cols=1 {"lefts":[420],"heights":[80],"ordered":true}
+&dollar=many bought true shook Shampoo
+&hover=1 buy,confirm,done,,buy,confirm,done, {"open":null,"step":null,"bought":["Spoon"],"n":150} {"open":null,"step":null,"bought":["Spoon","Trout"],"n":149}
+&hover=1 {"lefts":[420],"heights":[26.65625],"ordered":true}
+&n=1 {"lefts":[420],"heights":[40],"ordered":true}
+&n=2 {"lefts":[420],"heights":[40],"ordered":true}
+&n=30&dollar=1 bought true shook Boob Tube,Toothpaste
+&n=4 {"lefts":[420],"heights":[26.65625],"ordered":true}
+110% +$299 yes "+$299"
+TornW3B down 0,30,Could not reach TornW3B, trying again soon
+add tab marks 0
+bad entry kept out +$299 yes "+$299" true
+base buy,confirm,done,,buy,confirm,done, {"open":null,"step":null,"bought":["Spoon"],"n":150} {"open":null,"step":null,"bought":["Spoon","Trout"],"n":149}
+base {"lefts":[420],"heights":[26.65625],"ordered":true}
+bought from the same spot &dollar=many true
+bought from the same spot &n=30&dollar=1 true
+boxes {"hiddenText":0,"inLink":0,"inButton":0,"inBonus":0,"inBonusDiv":0,"plain":0,"weaponIcons":[12,12],"eye":24}
+buy []
+buy []
+buy []
+cleared {"first":"Boob Tube","on":"Sort by name, now ascending","presses":3,"torn":0,"rows":48,"search":"","focus":"INPUT"}
+closed  null
+closed &cols=1 null
+closed &mute=1 null
+columns line up: true press locked: null press open: buy
+columns line up: true press locked: null press open: buy
+confirm []
+confirm []
+confirm []
+dbl {"open":16,"step":"confirm","bought":["Spoon","Trout"],"n":149}
+dbl {"open":16,"step":"confirm","bought":["Spoon","Trout"],"n":149}
+dbl {"open":16,"step":"confirm","bought":["Spoon","Trout"],"n":149}
+dollar &n=30&dollar=1 – loss "Locked" | +$989 yes "Buy" | – loss "Locked" | – yes "Buy"
+dollar &n=30&dollar=1&hover=1 – loss "Locked" | +$989 yes "Buy" | – loss "Locked" | – yes "Buy"
+end {"lefts":[420],"heights":[26.65625],"ordered":true}
+flash 0
+flips Delta,1,1,1,0.4
+hidden   none false
+hover: spots 442 wrong 0 looks ["0px,44,1"]
+idle mutations 0
+item market 100% less 5% +$247 yes "+$247"
+light true
+list off, Torn bar height 33
+live {"box":false,"price":[768,768],"stock":[1076,1076],"stockLine":[16,16],"maxGap":"0.03","title":0}
+mute confirm "Buy 3 x Microwave for $4,125? Loss $42" | static | url("data:imag
+next bazaar true sorts pressed 0 moved true Easy flips
+no Torn bar: sort hidden true
+no match {"on":"Sort by name, now ascending","presses":3,"torn":0,"rows":0,"search":"troutzzz","focus":"INPUT"}
+no-> null
+no-> null
+no-> null
+off again &dollar=many 0
+off again &n=30&dollar=1 0
+off {"lefts":[420,681,942],"heights":[80],"ordered":false} 0
+on Yes Buy 2 x Boob Tube for $1100? Profit +$880
+order: back at the top true
+order: bought the row pressed true moved while buying false
+order: flips first true best return first true pawn items among them Dahlia,Camel Plushie
+order: further down, moved rows 0
+order: pawn hub above everything true stacked rows 0
+own 80% +$165 yes "+$165" others +$440 yes "+$440"
+pawn buying 3: Profit +$2,850 at Pawn Hub | Buy 3 x Camel Plushie for $219000? Profit +$2,850 at Pawn Hub
+pawn buying 3: Profit +$26,706 | Buy 3 x Panda Plushie for $120000? Profit +$26,706
+pawn dimmed 1,0.4,1,0.4
+pawn down −$389 Could not reach Pawn Hub, trying again soon
+pawn kept after reload PH +$950 yes | Overstock loss | PH +$130 yes | PH −$50 loss | −$14 loss asked again 0
+pawn not used 0 −$389 loss | +$8,902 yes | −$107 loss | – loss | −$14 loss
+pawn own price first +$7,679 yes | Overstock loss | PH +$130 yes | PH −$50 loss | −$14 loss
+pawn premium PH +$950 yes | Overstock loss | PH +$130 yes | PH −$50 loss | −$14 loss | Overstocked now: Panda Plushie
+pawn regular PH +$900 yes | Overstock loss | PH −$20 loss | PH −$100 loss | −$14 loss
+pawn tier asked first: false
+phone 360 1 {"marked":true,"side":false,"overlaps":[],"act":[274,76,79]}
+phone 390 1 {"marked":true,"side":false,"overlaps":[],"act":[304,76,79]}
+phone 390 2 {"marked":true,"side":false,"overlaps":[],"act":[304,76,39]}
+phone 390 3 {"marked":false,"side":true,"overlaps":[]}
+pressed once true sorts pressed 1 moved true Easy flips
+pressed twice false sorts pressed 1 moved false Easy flips
+profit bazaar 99% +$269 yes "+$269" | +$440 yes "+$440" | −$4 loss "−$4" | no value: – loss "–"
+profit heading lines up true
+reload asks again: 0 +$269 yes "+$269"
+removed +$269 yes "+$269"
+scrolled 1400 &dollar=many {"first":["Halterneck","Soap on a Rope","CD Player"],"lockedAboveOpenRows":false,"gaps":false,"hit":"26/26"}
+scrolled 1400 &dollar=many&cols=1 {"first":["Samurai Sword locked","Capri Pants locked","Toothpaste locked"],"lockedAboveOpenRows":true,"gaps":false,"hit":"9/9"}
+scrolled 1400 &n=30&dollar=1 {"first":["Toothpaste open","Boob Tube open","Notepad"],"lockedAboveOpenRows":false,"gaps":false,"hit":"25/25"}
+scrolled 600 &dollar=many {"first":["Samurai Sword locked","Capri Pants locked","Toothpaste locked"],"lockedAboveOpenRows":true,"gaps":false,"hit":"26/26"}
+scrolled 600 &dollar=many&cols=1 {"first":["Scrap Metal locked","Notepad locked","Shampoo locked"],"lockedAboveOpenRows":false,"gaps":false,"hit":"9/9"}
+scrolled 600 &n=30&dollar=1 {"first":["Toothpaste open","Boob Tube open","Notepad"],"lockedAboveOpenRows":false,"gaps":false,"hit":"25/25"}
+scrolled {"lefts":[420],"heights":[26.65625],"ordered":true} head top 0
+search {"first":"Trout","on":"Sort by name, now ascending","presses":3,"torn":0,"rows":8,"search":"trout","focus":"INPUT"}
+short of money form  buy "" visible error:false | before Yes 0 shakes 1 row 1 left on 0
+short of money idle  idle "" visible error:false | before Yes 0 shakes 1 row 1 left on 0
+short of money odd  note "Boob Tube" visible error:false | before Yes 0 shakes 1 row 1 left on 0
+short of money rich  done "You bought 2 x Boob Tube from Someone's bazaar for a total of $1100" visible error:false | before Yes 0 shakes 0 row - left on 0
+short of money words  note "Boob Tube" visible error:false | before Yes 0 shakes 1 row 1 left on 0
+short of money words &cols=1 note "Boob Tube" visible error:false | before Yes 0 shakes 1 row 1 left on 0
+short of money words &mute=1 note "Boob Tube" visible error:false | before Yes 0 shakes 1 row 1 left on 0
+sink &dollar=many {"first":["Shampoo open","Microwave","Scrap Metal"],"lockedAboveOpenRows":false,"gaps":false,"hit":"22/22"}
+sink &dollar=many&cols=1 {"first":["Skirt locked","Boob Tube locked","Towel locked"],"lockedAboveOpenRows":false,"gaps":false,"hit":"8/8"}
+sink &n=30&dollar=1 {"first":["Toothpaste open","Boob Tube open","Notepad"],"lockedAboveOpenRows":false,"gaps":false,"hit":"22/22"}
+sort Cost {"first":"Notepad","on":"Sort by cost, now descending","presses":2,"torn":0,"rows":48,"search":"","focus":"BUTTON"}
+sort Cost {"first":"Skirt","on":"Sort by cost, now ascending","presses":1,"torn":0,"rows":48,"search":"","focus":"BUTTON"}
+sort Name {"first":"Boob Tube","on":"Sort by name, now ascending","presses":3,"torn":0,"rows":48,"search":"","focus":"BUTTON"}
+sort {"first":"Skirt","on":"Sort by default, now ascending","presses":0,"torn":0,"rows":48,"search":"","focus":"BODY"}
+sorted by name: true
+sorted by name: true
+stacks Profit +$880 yes "Profit +$880" | Profit +$440 yes "Profit +$440" | Profit +$880 yes "Profit +$880"
+steady &n=30 buy 0
+steady &n=30 confirm 0
+steady &n=30 null 0
+steady &n=30&cols=1 buy 0
+steady &n=30&cols=1 confirm 0
+steady &n=30&cols=1 null 0
+steady &n=30&cols=2 buy 0
+steady &n=30&cols=2 confirm 0
+steady &n=30&cols=2 null 0
+steady &n=30&dollar=1 buy 0
+steady &n=30&dollar=1 confirm 0
+steady &n=30&dollar=1 null 0
+steady &n=30&hover=1 buy 0
+steady &n=30&hover=1 confirm 0
+steady &n=30&hover=1 null 0
+strip desktop off: false just sorted: false next bazaar: true after press: false sorts pressed 1 still on true
+strip phone off: false just sorted: false next bazaar: true after press: false sorts pressed 1 still on true
+total $6,875 one line true
+turned off, next bazaar false sorts pressed 0 moved false

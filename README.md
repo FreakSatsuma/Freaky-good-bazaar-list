@@ -34,7 +34,7 @@ Create a new script in Tampermonkey, paste in all of `freaky-good-bazaar-list.us
 - Sorting and search go through Torn's own controls, because Torn only loads the items near where you have scrolled. They are found by their words; if they cannot be found, Torn's bar stays visible and the script shows none of its own.
 - Torn sets the discount right against the price with no space ("$7,500" then "9%"). Read prices with `priceIn`, never from the row's joined text.
 - Torn puts each row in a wrapper and only places the wrapper, so a row's `offsetTop` is always 0. Measure rows with `getBoundingClientRect`.
-- Test: `node test/run.js` (needs Playwright). It runs the script on `test/bazaar-mock.html` and saves screenshots in `test/`.
+- Test: `node test/run.js` (needs Playwright). It says PASS, or FAIL with what changed; `--update` saves the new results as correct. It runs the script on `test/bazaar-mock.html` and saves screenshots in `test/`.
 
 ## Credits
 
