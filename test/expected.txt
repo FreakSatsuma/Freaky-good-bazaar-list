@@ -71,20 +71,14 @@ pawn own price first +$7,679 yes | Overstock loss | PH +$130 yes | PH −$50 los
 pawn premium PH +$950 yes | Overstock loss | PH +$130 yes | PH −$50 loss | −$14 loss | Overstocked now: Panda Plushie
 pawn regular PH +$900 yes | Overstock loss | PH −$20 loss | PH −$100 loss | −$14 loss
 pawn tier asked first: false
-pda built amount 2: +$2,970 for 2
-pda built bought Television x2 | You bought 2 x Television
-pda built confirm: Buy 2 x Television for $4,950? Profit +$2,970 same place: true
-pda built flips Camel Plushie,Notepad,Halterneck sorts pressed 0 strip: Choose Delta under Sort by to bring up more flips (note)
-pda built idle −$70 for 5 loss price shown:true picture:true max:true | idle −$1,167 for 3 loss price shown:true picture:true max:true
-pda built our bar sorts 0 search false Torn bar true bubbles 0
-pda built overlaps ["stats/max"] sideways false
-pda menu amount 2: +$2,970 for 2
-pda menu bought Television x2 | You bought 2 x Television
-pda menu confirm: Buy 2 x Television for $4,950? Profit +$2,970 same place: true
-pda menu flips Camel Plushie,Notepad,Halterneck sorts pressed 1 strip: none
-pda menu idle −$70 for 5 loss price shown:true picture:true max:true | idle −$1,167 for 3 loss price shown:true picture:true max:true
-pda menu our bar sorts 7 search true Torn bar false bubbles 0
-pda menu overlaps ["stats/max"] sideways false
+pda real amount 2: +$2,970 for 2
+pda real bought Television x2 | You bought 2 x Television
+pda real confirm: Buy 2 x Television for $4,950? Profit +$2,970 same place: true
+pda real flips Camel Plushie,Notepad,Halterneck sorts pressed 1 strip: none
+pda real idle −$70 for 5 loss price shown:true picture:true max:true | idle −$1,167 for 3 loss price shown:true picture:true max:true
+pda real our bar sorts 7 search true Torn bar false bubbles 0
+pda real overlaps [] sideways false
+pda real rows that take taps 7/7
 phone 360 1 {"marked":true,"side":false,"overlaps":[],"act":[274,76,79]}
 phone 390 1 {"marked":true,"side":false,"overlaps":[],"act":[304,76,79]}
 phone 390 2 {"marked":true,"side":false,"overlaps":[],"act":[304,76,39]}

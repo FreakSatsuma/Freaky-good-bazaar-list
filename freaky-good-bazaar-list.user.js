@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.7.0
+// @version      1.7.1
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -93,8 +93,7 @@
 /* Shown while Easy flips is on but the bazaar is not sorted for it yet */
 .fgb-shop-more{all:unset;box-sizing:border-box;display:block;width:100%;height:40px;padding:0 16px;border-top:1px solid var(--fgb-line);background:var(--fgb-go);color:#fff;font:500 13px/39px var(--fgb-font);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .fgb-shop-more[hidden]{display:none!important}
-.fgb-shop-more:disabled{background:var(--fgb-raised);color:var(--fgb-second);cursor:default}
-.fgb-shop-more:active:not(:disabled){background:var(--fgb-go-hover)}
+.fgb-shop-more:active{background:var(--fgb-go-hover)}
 .fgb-shop-more:focus-visible{outline:2px solid #fff;outline-offset:-4px}
 .fgb-shop-head{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:12px;box-sizing:border-box;height:28px;padding:0 128px 0 8px;border-top:1px solid var(--fgb-line);border-bottom:1px solid var(--fgb-line);background:var(--fgb-card);color:var(--fgb-muted);font:400 12px/16px var(--fgb-font)}
 .fgb-shop-head span{flex:0 0 144px}
@@ -166,7 +165,7 @@
 [data-fgb-item] [data-fgb-part=no]{order:8;display:flex!important;align-items:center;justify-content:center;width:56px!important;height:100%!important;border:2px solid transparent!important;border-radius:8px!important;color:var(--fgb-text)!important;font-size:13px!important;background:var(--fgb-raised) padding-box!important}
 /* Hover only where there is a mouse, or it sticks after a tap */
 @media (hover:hover){
-.fgb-shop-more:hover:not(:disabled){background:var(--fgb-go-hover)}
+.fgb-shop-more:hover{background:var(--fgb-go-hover)}
 .fgb-shop-bar button:hover{background:var(--fgb-raised);color:var(--fgb-text)}
 [data-fgb-item=idle]:hover{background:var(--fgb-hover)!important}
 [data-fgb-item=idle]:hover [data-fgb-part=act]:not(:active),[data-fgb-item=idle]:hover [data-fgb-spot]::after{background-color:var(--fgb-go)!important;color:#fff!important}
@@ -190,7 +189,11 @@
 [data-fgb-item=idle][data-fgb-cheer]{animation:fgb-shake .36s cubic-bezier(.36,.07,.19,.97)}
 /* Easy flips: rows trade places by sliding, so Torn's own order and heights are untouched */
 [data-fgb-item][data-fgb-moved]{top:var(--fgb-move)!important;z-index:1}
-[data-fgb-flips] [data-fgb-free]{overflow:visible!important;z-index:auto!important}
+/* Torn slides each row into place with a transform, so a later row's empty box lies over whatever has moved
+   down into it. The boxes let presses through; only the items take them. */
+[data-fgb-flips] [data-fgb-list] [class*=row___]{overflow:visible!important;pointer-events:none!important}
+[data-fgb-flips] [data-fgb-group]{pointer-events:none!important}
+[data-fgb-flips] [data-fgb-item]{pointer-events:auto!important}
 /* Not enough money: one shake and a red outline that fades */
 [data-fgb-item][data-fgb-shake]{outline:2px solid transparent;outline-offset:-2px;animation:fgb-shake .36s cubic-bezier(.36,.07,.19,.97),fgb-short .9s ease-out}
 @keyframes fgb-shake{15%{transform:translateX(-5px)}35%{transform:translateX(5px)}55%{transform:translateX(-4px)}75%{transform:translateX(3px)}}
@@ -263,19 +266,17 @@
 [data-fgb-narrow]:not([data-fgb-tall]) [data-fgb-item=buy][data-fgb-profit] [data-fgb=total]::before{content:none}
 /* Phone rows with the amount box out: the name across the top; price, profit and stock under it */
 [data-fgb-narrow] [data-fgb-item=idle][data-fgb-form]{grid-template-columns:auto auto minmax(0,1fr) auto 48px 72px;grid-template-rows:minmax(0,1fr) auto auto auto auto minmax(0,1fr)}
-[data-fgb-narrow] [data-fgb-form] [data-fgb-part=name]{grid-area:2/2/3/6}
+[data-fgb-narrow] [data-fgb-form] [data-fgb-part=name]{grid-area:2/2/3/5}
 [data-fgb-narrow] [data-fgb-form] [data-fgb-part=price]{grid-area:3/2/4/4;overflow:hidden!important}
 [data-fgb-narrow] [data-fgb-item=idle][data-fgb-form][data-fgb-profit]::before{grid-area:4/2/5/4}
 [data-fgb-narrow] [data-fgb-form] [data-fgb-part=amount]{grid-area:5/2/6/3}
 [data-fgb-narrow] [data-fgb-form] [data-fgb-part=stats]{grid-area:5/3/6/5;overflow:hidden!important}
 [data-fgb-narrow] [data-fgb-item=idle][data-fgb-form] [data-fgb-stock]::after{content:"x" attr(data-fgb-stock)}
-[data-fgb-narrow] [data-fgb-form] [data-fgb-part=max]{grid-area:3/4/6/5;align-self:center;min-width:40px!important;padding:8px 4px!important;font-size:11px!important;text-align:center;cursor:pointer}
-[data-fgb-narrow] [data-fgb-form] [data-fgb-part=input]{grid-area:3/5/6/6;align-self:center;width:48px!important;height:36px!important}
+[data-fgb-narrow] [data-fgb-form] [data-fgb-part=max]{grid-area:3/4/5/5;align-self:center;min-width:40px!important;padding:8px 4px!important;font-size:11px!important;text-align:center;cursor:pointer}
+[data-fgb-narrow] [data-fgb-form] [data-fgb-part=input]{grid-area:1/5/7/6;align-self:center;width:48px!important;height:40px!important}
 [data-fgb-narrow] [data-fgb-item=idle][data-fgb-form] [data-fgb-part=act]{width:72px!important;flex-basis:72px!important}
 /* Torn's info button, if there is one, sits unseen over the picture, which is where a thumb goes */
 [data-fgb-narrow] [data-fgb-form] [data-fgb=leaf][class*=controlPanelButton]{grid-area:1/1/7/2;width:100%!important;opacity:0!important}
-/* No sort buttons or search of our own up here: flips on the left, views on the right */
-[data-fgb-narrow] .fgb-shop-bar[data-fgb-bare] .fgb-shop-flips{order:0}
 [data-fgb-tall] [data-fgb-item][data-fgb-msg]::before{-webkit-line-clamp:4}
 [data-fgb-tall] [data-fgb-item] [data-fgb-part=pic]{width:56px!important}
 /* Tall rows: the button looks smaller than the area that can be pressed */
@@ -902,15 +903,7 @@
         if (flips.getAttribute('aria-pressed') !== String(flipsOn())){
             flips.setAttribute('aria-pressed', String(flipsOn()));
         }
-        // Torn's menu could not be taken over, so say what to choose in it.
-        const byHand = torn == null && title != null && !/ordered by delta/i.test(shopLabel(title));
-        const moreText = byHand ? 'Choose Delta under Sort by to bring up more flips' : 'Sort flips to bring up the ones further down';
-        if (more.textContent !== moreText){
-            more.textContent = moreText;
-        }
-        more.disabled = byHand;
-        more.hidden = !(showColumns && flipsOn() && (byHand || canSortFlips()));
-        setMark(bar, 'data-fgb-bare', replace ? null : '1');
+        more.hidden = !(showColumns && flipsOn() && canSortFlips());
         settings.hidden = !(showColumns && settingsOpen);
         updateSettings();
     }
@@ -935,7 +928,6 @@
         });
         document.querySelectorAll('[data-fgb-item]').forEach(clearShopItem);
         document.querySelectorAll('[data-fgb-moved]').forEach(function(item){ moveRow(item, null); });
-        document.querySelectorAll('[data-fgb-free]').forEach(function(el){ setMark(el, 'data-fgb-free', null); });
         document.querySelectorAll('[data-fgb-group]').forEach(function(group){
             group.removeAttribute('data-fgb-group');
             group.style.removeProperty('--fgb-h');
@@ -1006,8 +998,8 @@
         const slots = [];
         const rows = groups.map(function(group){ return group.closest('[class*=row___]'); });
         const list = groups[0].closest('[class*=itemsContainner]');
-        // Measured on screen, not with offsetTop: Torn places a wrapper around each row, so every row's
-        // offsetTop is 0 and they would all seem to be in the same spot.
+        // Measured on screen, not with offsetTop: Torn slides each row into place with a transform, so
+        // every row's offsetTop is 0 and they would all seem to be in the same spot.
         const start = list.getBoundingClientRect().top;
         const tops = rows.map(function(row){ return row.getBoundingClientRect().top - start; });
         const even = rows.every(function(row){ return Math.abs(row.offsetHeight - rowHeight) <= 1; });
@@ -1020,7 +1012,6 @@
             if (slots.some(function(slot, index){ return index > 0 && slot.top - slots[index - 1].top < height - 1.5; })){
                 slots.length = 0;
             }
-            rows.forEach(freeRow);
         }
         const seen = new Map();
         slots.forEach(function(slot){
@@ -1041,13 +1032,6 @@
         groups.forEach(function(group){
             Array.from(group.children).forEach(function(item){ moveRow(item, wanted.get(item)); });
         });
-    }
-
-    // The wrappers around one row must not cut it off or keep it underneath its neighbours.
-    function freeRow(row){
-        for (let el = row; el != null && el.querySelectorAll('[data-fgb-group]').length === 1 && !el.matches('[class*=itemsContainner]'); el = el.parentElement){
-            setMark(el, 'data-fgb-free', '1');
-        }
     }
 
     function moveRow(item, by){
@@ -1401,7 +1385,7 @@
                 });
                 let inBonus = el.closest('[class*=onus]');
                 // Remembered, because a hidden piece no longer has a size to measure.
-                if (el.matches('img,canvas') || el.offsetWidth > 24){
+                if (el.matches('img,canvas') || el.offsetWidth > 24 || (el.children.length === 0 && el.matches('[class*=Bonuses___]'))){
                     backdrops.add(el);
                 }
                 if (backdrops.has(el)){
