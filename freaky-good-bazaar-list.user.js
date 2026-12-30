@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.6.3
+// @version      1.6.4
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -91,6 +91,11 @@
 .fgb-shop-settings button:active{background:var(--fgb-press)}
 .fgb-shop-settings small{color:var(--fgb-muted);font-size:12px;line-height:16px}
 .fgb-shop-settings strong{color:var(--fgb-gain);font-weight:600}
+/* Shown while Easy flips is on but the bazaar is not sorted for it yet */
+.fgb-shop-more{all:unset;box-sizing:border-box;display:block;width:100%;height:40px;padding:0 16px;border-top:1px solid var(--fgb-line);background:var(--fgb-go);color:#fff;font:500 13px/39px var(--fgb-font);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.fgb-shop-more[hidden]{display:none!important}
+.fgb-shop-more:active{background:var(--fgb-go-hover)}
+.fgb-shop-more:focus-visible{outline:2px solid #fff;outline-offset:-4px}
 .fgb-shop-head{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:12px;box-sizing:border-box;height:28px;padding:0 128px 0 8px;border-top:1px solid var(--fgb-line);border-bottom:1px solid var(--fgb-line);background:var(--fgb-card);color:var(--fgb-muted);font:400 12px/16px var(--fgb-font)}
 .fgb-shop-head span{flex:0 0 144px}
 .fgb-shop-head span:first-child{flex:1 1 0}
@@ -160,6 +165,7 @@
 [data-fgb-item] [data-fgb-part=no]{order:8;display:flex!important;align-items:center;justify-content:center;width:56px!important;height:100%!important;border:2px solid transparent!important;border-radius:8px!important;color:var(--fgb-text)!important;font-size:13px!important;background:var(--fgb-raised) padding-box!important}
 /* Hover only where there is a mouse, or it sticks after a tap */
 @media (hover:hover){
+.fgb-shop-more:hover{background:var(--fgb-go-hover)}
 .fgb-shop-bar button:hover{background:var(--fgb-raised);color:var(--fgb-text)}
 [data-fgb-item=idle]:hover{background:var(--fgb-hover)!important}
 [data-fgb-item=idle]:hover [data-fgb-part=act]:not(:active),[data-fgb-item=idle]:hover [data-fgb-spot]::after{background-color:var(--fgb-go)!important;color:#fff!important}
@@ -475,6 +481,19 @@
         layoutShop();
     }
 
+    function buildMore(){
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'fgb-shop-more';
+        button.textContent = 'Sort flips to bring up the ones further down';
+        button.addEventListener('click', function(){
+            if (flipsOn && canSortFlips()){
+                pressFlips();
+            }
+        });
+        return button;
+    }
+
     function buildSettings(){
         const box = document.createElement('div');
         box.className = 'fgb-shop-settings';
@@ -669,7 +688,7 @@
         const root = list.closest('#bazaarRoot') ?? document.body;
         for (let at = list; at != null && at !== root; at = at.parentElement){
             for (let side = at.previousElementSibling; side != null; side = side.previousElementSibling){
-                tornBar = side.matches('.fgb-shop-bar,.fgb-shop-head,.fgb-shop-settings') ? null : readTornBar(side);
+                tornBar = side.matches('.fgb-shop-bar,.fgb-shop-head,.fgb-shop-settings,.fgb-shop-more') ? null : readTornBar(side);
                 if (tornBar != null){
                     return tornBar;
                 }
@@ -819,9 +838,10 @@
             head.innerHTML = '<span>Item</span><span>Price</span><span class="fgb-shop-head-profit">Profit each</span><span>Stock</span>';
         }
         const settings = document.querySelector('.fgb-shop-settings') ?? buildSettings();
-        if (list.previousElementSibling !== head || head.previousElementSibling !== settings || settings.previousElementSibling !== bar){
+        const more = document.querySelector('.fgb-shop-more') ?? buildMore();
+        if (list.previousElementSibling !== head || head.previousElementSibling !== more || more.previousElementSibling !== settings || settings.previousElementSibling !== bar){
             const focused = bar.contains(document.activeElement) || settings.contains(document.activeElement) ? document.activeElement : null;
-            list.before(bar, settings, head);
+            list.before(bar, settings, more, head);
             focused?.focus();
         }
         const torn = findTornBar(list);
@@ -863,6 +883,7 @@
             flips.textContent = flipsText;
             flips.title = flipsText === 'Sort flips' ? 'Sort this bazaar to bring up the flips further down' : FLIPS_TITLE;
         }
+        more.hidden = !(showColumns && flipsOn && canSortFlips());
         settings.hidden = !(showColumns && settingsOpen);
         updateSettings();
     }
@@ -896,7 +917,7 @@
 
     function removeHead(){
         showTornBar();
-        document.querySelectorAll('.fgb-shop-bar, .fgb-shop-head, .fgb-shop-settings').forEach(function(el){ el.remove(); });
+        document.querySelectorAll('.fgb-shop-bar, .fgb-shop-head, .fgb-shop-settings, .fgb-shop-more').forEach(function(el){ el.remove(); });
     }
 
     function layoutShop(){
