@@ -5,12 +5,21 @@ A Tampermonkey / Violentmonkey userscript for [Torn](https://www.torn.com) that 
 - **One list**: one line per item, top to bottom, with Item, Price and Stock headings that stay in view.
 - **One toolbar**: sorting, search and the view switches share one line above the list, in place of Torn's own bar. Press a sort again to reverse it, if Torn does.
 - **Pictures on or off**: the picture button hides or shows them. **List view** off brings back Torn's own layout and sort bar.
+- **Profit on every item**: what you would make reselling it, using market values from [TornW3B](https://weav3r.dev/). It adds up with the quantity you are buying, and shows again on the Yes row.
+- **Easy flips**: one press sorts by Torn's Delta, biggest discount first, and dims everything that is not worth flipping.
+- **Settings**: where you sell (bazaar or item market), your price as a percentage of market value, the item market fee, what counts as an easy flip, and your own percentage for particular items.
 - **Phones and Torn PDA**: each item takes two lines, with buttons sized for a thumb. Follows Torn's light and dark modes.
 - **Same-spot buying**: Buy, Yes and Done land in the same place on the row, so you can buy without moving your mouse. Yes is orange and appears a moment late, so a double-click on Buy cannot purchase.
 
-Every click is yours. The script never buys for you, sends no requests and needs no API key. Pressing a sort button or typing in the search box is passed on to Torn's own, once for each press.
+Every click is yours. The script never buys for you, sends Torn no requests of its own and needs no API key. Pressing a sort button or typing in the search box is passed on to Torn's own, once for each press.
 
-**Status:** 1.0.0 was used on live Torn, and buying worked. 1.2.0's toolbar and list have been seen working there too. So have 1.2.2's fixes for the black boxes and jumping weapon rows. 1.2.3's hover highlight and the phone layout have only been tested on the mock page so far. Try it on a cheap item first.
+**Status:** 1.0.0 was used on live Torn, and buying worked. 1.2.0's toolbar and list have been seen working there too. So have 1.2.2's fixes for the black boxes and jumping weapon rows. 1.2.3's hover highlight, 1.3.0's profit and settings, and the phone layout have only been tested on the mock page so far. Try it on a cheap item first.
+
+## What it downloads
+
+To work out profit, the script downloads TornW3B's public list of market values (`https://weav3r.dev/api/marketplace`) while a bazaar is open, at most once every five minutes. It sends no key and nothing about you or the bazaar. Set **Profit** to Hidden in the settings to stop it. Your settings and the downloaded list are kept only in your browser.
+
+Profit is an estimate: it assumes the item sells at your percentage of today's market value. Weapons and armor with bonuses or unusual stats can be worth far more than their market value.
 
 ## Install
 

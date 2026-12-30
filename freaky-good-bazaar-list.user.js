@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.2.3
-// @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Every click is yours.
+// @version      1.3.0
+// @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
 // @match        https://www.torn.com/bazaar.php*
@@ -10,12 +10,18 @@
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=torn.com
 // @run-at       document-idle
 // @grant        GM_addStyle
+// @grant        GM_xmlhttpRequest
+// @connect      weav3r.dev
 // ==/UserScript==
 
 /*
- * This script only changes how Torn's bazaar page is laid out. It never buys for you, sends no
- * requests, and needs no API key. Sorting and searching are passed on to Torn's own sort buttons and
- * search box, one press for each press of yours. Its two settings are kept in this browser.
+ * This script changes how Torn's bazaar page is laid out and works out resale profit. It never buys
+ * for you, sends Torn no requests of its own, and needs no API key. Sorting and searching are passed on
+ * to Torn's own sort buttons and search box, one press for each press of yours.
+ *
+ * To work out profit it downloads TornW3B's public list of market values (weav3r.dev), at most once
+ * every five minutes while a bazaar is open. Nothing about you or the bazaar is sent. Turning profit off
+ * in the settings stops that. Settings and the downloaded list are kept in this browser.
  *
  * Torn draws a bazaar as groups (rows) of up to three items, and only the groups near the screen
  * exist. Stacking each group's items inside the group's own height gives one column without
@@ -39,12 +45,12 @@
         document.head.appendChild(style);
     };
     addStyle(`
-:root{--fgb-page:#141415;--fgb-card:#19191b;--fgb-raised:#232325;--fgb-press:#3a3a3f;--fgb-hover:#303036;--fgb-line:rgba(237,237,237,.08);--fgb-text:#ededed;--fgb-second:#a1a1a6;--fgb-muted:#8c8c92;--fgb-focus:#4cc38a;--fgb-go:#237a52;--fgb-go-hover:#1c6644;--fgb-pay:#a35f00;--fgb-pay-hover:#854d00;--fgb-pay-row:#2b2419;--fgb-done:#8fd16a;--fgb-font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-:root[data-fgb-light]{--fgb-page:#f4f4f5;--fgb-card:#fff;--fgb-raised:#ececee;--fgb-press:#d2d2d5;--fgb-hover:#dfe0e4;--fgb-line:rgba(23,23,23,.1);--fgb-text:#171717;--fgb-second:#525252;--fgb-muted:#6b6b6b;--fgb-focus:#1c6644;--fgb-pay-row:#fbf0dd;--fgb-done:#2c6b16}
+:root{--fgb-page:#141415;--fgb-card:#19191b;--fgb-raised:#232325;--fgb-press:#3a3a3f;--fgb-hover:#303036;--fgb-line:rgba(237,237,237,.08);--fgb-text:#ededed;--fgb-second:#a1a1a6;--fgb-muted:#8c8c92;--fgb-focus:#4cc38a;--fgb-go:#237a52;--fgb-go-hover:#1c6644;--fgb-pay:#a35f00;--fgb-pay-hover:#854d00;--fgb-pay-row:#2b2419;--fgb-done:#8fd16a;--fgb-gain:#4cc38a;--fgb-font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root[data-fgb-light]{--fgb-page:#f4f4f5;--fgb-card:#fff;--fgb-raised:#ececee;--fgb-press:#d2d2d5;--fgb-hover:#dfe0e4;--fgb-line:rgba(23,23,23,.1);--fgb-text:#171717;--fgb-second:#525252;--fgb-muted:#6b6b6b;--fgb-focus:#1c6644;--fgb-pay-row:#fbf0dd;--fgb-done:#2c6b16;--fgb-gain:#1a7343}
 
 /* Toolbar: sort, search and the two view switches on one line */
 .fgb-shop-bar{display:flex;align-items:center;gap:8px;box-sizing:border-box;padding:8px;border-radius:12px 12px 0 0;background:var(--fgb-card);color:var(--fgb-text);font:500 12px/16px var(--fgb-font)}
-.fgb-shop-bar *,.fgb-shop-head *{box-sizing:border-box}
+.fgb-shop-bar *,.fgb-shop-head *,.fgb-shop-settings *{box-sizing:border-box}
 .fgb-shop-bar button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;height:32px;padding:0 10px;border-radius:8px;color:var(--fgb-second);font:500 12px/16px var(--fgb-font);white-space:nowrap;cursor:pointer;transition:background-color .14s,color .14s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .fgb-shop-bar button[aria-pressed=true]{background:var(--fgb-raised);color:var(--fgb-text)}
 .fgb-shop-bar button:active{background:var(--fgb-press)}
@@ -58,6 +64,7 @@
 .fgb-shop-search:focus-within{outline:2px solid var(--fgb-focus);outline-offset:-2px}
 .fgb-shop-search input{all:unset;flex:1 1 0;min-width:0;height:100%;color:var(--fgb-text);font:400 13px/16px var(--fgb-font)}
 .fgb-shop-search input::placeholder{color:var(--fgb-muted);opacity:1}
+.fgb-shop-bar .fgb-shop-flips[aria-pressed=true]{background:var(--fgb-go);color:#fff}
 .fgb-shop-views{display:flex;gap:2px;flex:none;margin-left:auto}
 .fgb-shop-bar .fgb-shop-views button{width:32px;padding:0;color:var(--fgb-muted)}
 .fgb-shop-bar .fgb-shop-views button[aria-pressed=true]{color:var(--fgb-text)}
@@ -65,10 +72,28 @@
 .fgb-shop-bar[data-fgb-off] .fgb-shop-views button{width:auto;padding:0 10px}
 .fgb-shop-bar[data-fgb-off] b{display:inline}
 .fgb-shop-bar [hidden]{display:none!important}
+/* Settings: opens under the toolbar, pushes the list down and never covers it */
+.fgb-shop-settings{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 16px;align-items:center;box-sizing:border-box;padding:12px 16px 16px;border-top:1px solid var(--fgb-line);background:var(--fgb-card);color:var(--fgb-text);font:400 13px/20px var(--fgb-font)}
+.fgb-shop-settings[hidden],.fgb-shop-settings [hidden]{display:none!important}
+.fgb-shop-settings>span{color:var(--fgb-second)}
+.fgb-shop-settings>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.fgb-shop-settings input{all:unset;box-sizing:border-box;width:64px;height:32px;padding:0 10px;border-radius:8px;background:var(--fgb-page);color:var(--fgb-text);font:400 13px/16px var(--fgb-font);font-variant-numeric:tabular-nums}
+.fgb-shop-settings input[data-wide]{width:176px}
+.fgb-shop-settings input[data-money]{width:96px}
+.fgb-shop-settings input::placeholder{color:var(--fgb-muted);opacity:1}
+.fgb-shop-settings input:focus-visible,.fgb-shop-settings button:focus-visible{outline:2px solid var(--fgb-focus);outline-offset:-2px}
+.fgb-shop-settings input[aria-invalid=true]{outline:2px solid #e5484d;outline-offset:-2px}
+.fgb-shop-settings button{all:unset;box-sizing:border-box;height:32px;padding:0 12px;border-radius:8px;color:var(--fgb-second);font:500 13px/32px var(--fgb-font);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.fgb-shop-settings button[aria-pressed=true],.fgb-shop-settings button[data-solid]{background:var(--fgb-raised);color:var(--fgb-text)}
+.fgb-shop-settings button:active{background:var(--fgb-press)}
+.fgb-shop-settings small{color:var(--fgb-muted);font-size:12px;line-height:16px}
+.fgb-shop-settings strong{color:var(--fgb-gain);font-weight:600}
 .fgb-shop-head{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:12px;box-sizing:border-box;height:28px;padding:0 128px 0 8px;border-top:1px solid var(--fgb-line);border-bottom:1px solid var(--fgb-line);background:var(--fgb-card);color:var(--fgb-muted);font:400 12px/16px var(--fgb-font)}
 .fgb-shop-head span{flex:0 0 144px}
 .fgb-shop-head span:first-child{flex:1 1 0}
 .fgb-shop-head span:last-child{flex-basis:44px;text-align:right}
+.fgb-shop-head .fgb-shop-head-profit{flex-basis:96px;text-align:right}
+:root:not([data-fgb-profits]) .fgb-shop-head-profit{display:none}
 [data-fgb-list]{margin-top:0!important;background:var(--fgb-card)!important}
 [data-fgb-title],[data-fgb-torn-bar]{display:none!important}
 
@@ -81,7 +106,7 @@
 [data-fgb-item] [data-fgb=flat]{display:contents!important}
 [data-fgb-item] [data-fgb=hide]{display:none!important}
 /* Nothing Torn paints behind or between the pieces may show up as a box on the row */
-[data-fgb-item] [data-fgb=flat]::before,[data-fgb-item] [data-fgb=flat]:not([data-fgb-spot])::after,[data-fgb-item]:not([data-fgb-msg]):not([data-fgb-item=other]):not([data-fgb-item=wait])::before,[data-fgb-item]:not([data-fgb-thumb]):not([data-fgb-item=other]):not([data-fgb-item=wait])::after{content:none!important}
+[data-fgb-item] [data-fgb=flat]::before,[data-fgb-item] [data-fgb=flat]:not([data-fgb-spot])::after,[data-fgb-item]:not([data-fgb-msg]):not([data-fgb-profit]):not([data-fgb-item=other]):not([data-fgb-item=wait])::before,[data-fgb-item]:not([data-fgb-thumb]):not([data-fgb-item=other]):not([data-fgb-item=wait])::after{content:none!important}
 [data-fgb-item=idle] [data-fgb=leaf]:not([class*=controlPanelButton]),[data-fgb-item] [data-fgb-part=stats],[data-fgb-item] [data-fgb-part=name],[data-fgb-item] [data-fgb-part=price],[data-fgb-item] [data-fgb-part=amount]{background:none!important;border:0!important;box-shadow:none!important}
 [data-fgb-item] [data-fgb=leaf],[data-fgb-item] [data-fgb-part]{position:static!important;float:none!important;transform:none!important;box-sizing:border-box!important;width:auto!important;min-width:0!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;white-space:nowrap!important;line-height:16px!important;font-family:inherit!important;flex:0 0 auto!important;order:5;opacity:1!important}
 [data-fgb-item]:not([data-fgb-item=confirm]) [data-fgb-part],[data-fgb-item] [data-fgb=leaf]{visibility:visible!important;pointer-events:auto!important}
@@ -146,6 +171,12 @@
 /* Torn styles this same pseudo-element on live pages, so every property that matters is forced */
 [data-fgb-item][data-fgb-msg]::before{content:attr(data-fgb-msg)!important;display:block!important;position:static!important;visibility:visible!important;opacity:1!important;order:1;flex:1 1 0!important;width:auto!important;min-width:0!important;height:auto!important;margin:0!important;padding:0!important;border:0!important;background:none!important;color:var(--fgb-text)!important;font:500 13px/16px var(--fgb-font)!important;overflow:hidden!important;text-overflow:ellipsis;white-space:nowrap!important}
 [data-fgb-item=done][data-fgb-msg]::before{color:var(--fgb-done)!important}
+/* Profit: green for an easy flip, plain for a smaller gain, faint for a loss */
+[data-fgb-item][data-fgb-profit]::before{content:attr(data-fgb-profit)!important;display:block!important;position:static!important;visibility:visible!important;opacity:1!important;order:4;flex:0 0 96px!important;width:96px!important;height:auto!important;margin:0!important;padding:0!important;border:0!important;background:none!important;color:var(--fgb-second)!important;font:500 13px/16px var(--fgb-font)!important;font-variant-numeric:tabular-nums!important;text-align:right!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis}
+[data-fgb-item][data-fgb-flip=yes]::before{color:var(--fgb-gain)!important}
+[data-fgb-item][data-fgb-flip=loss]::before{color:var(--fgb-muted)!important;font-weight:400!important}
+[data-fgb-item=buy][data-fgb-profit]::before{flex-basis:auto!important;width:auto!important;order:5}
+[data-fgb-flips] [data-fgb-item=idle]:not([data-fgb-flip=yes]):not(:hover){opacity:.4!important}
 /* The picture stays put while buying, although Torn takes its own away */
 [data-fgb-item][data-fgb-thumb]::after{content:""!important;display:block!important;position:static!important;order:0;flex:0 0 44px!important;width:44px!important;height:calc(var(--fgb-h) - 5px)!important;margin:0!important;border:0!important;background:var(--fgb-pic,none) center/contain no-repeat!important}
 [data-fgb-pictures=off] [data-fgb-item][data-fgb-thumb]::after{display:none!important}
@@ -153,39 +184,53 @@
 /* Phones and Torn PDA: each item on two lines, with buttons sized for a thumb */
 [data-fgb-narrow] .fgb-shop-bar{flex-wrap:wrap;gap:4px 8px;border-radius:8px 8px 0 0}
 [data-fgb-narrow] .fgb-shop-bar button{height:40px;padding:0 12px;font-size:13px}
-[data-fgb-narrow] .fgb-shop-search{order:0;height:40px}
+[data-fgb-narrow] .fgb-shop-search{order:0;height:40px;flex-basis:calc(100% - 136px)}
+[data-fgb-narrow] .fgb-shop-flips{order:2}
 [data-fgb-narrow] .fgb-shop-search input{font-size:16px}
 [data-fgb-narrow] .fgb-shop-views{order:1}
 [data-fgb-narrow] .fgb-shop-bar:not([data-fgb-off]) .fgb-shop-views button{width:40px}
-[data-fgb-narrow] .fgb-shop-sort{order:2;flex:1 0 100%;margin:0 -8px;padding:0 8px;flex-basis:calc(100% + 16px)}
+[data-fgb-narrow] .fgb-shop-sort{order:3;flex:1 1 160px;margin-right:-8px}
+[data-fgb-narrow] .fgb-shop-settings{grid-template-columns:minmax(0,1fr);gap:4px;padding:12px}
+[data-fgb-narrow] .fgb-shop-settings>div{margin-bottom:8px}
+[data-fgb-narrow] .fgb-shop-settings input{height:40px;font-size:16px}
+[data-fgb-narrow] .fgb-shop-settings button{height:40px;line-height:40px}
 [data-fgb-narrow] .fgb-shop-head{display:none!important}
 [data-fgb-narrow] [data-fgb-list]{border-top:1px solid var(--fgb-line)!important}
 [data-fgb-narrow] [data-fgb-item]{gap:8px}
-[data-fgb-narrow] [data-fgb-item=idle],[data-fgb-narrow] [data-fgb-item=buy]{display:grid!important;gap:0 8px;grid-template-rows:minmax(0,1fr) auto auto auto minmax(0,1fr);align-items:center!important}
-[data-fgb-narrow] [data-fgb-item=idle]{grid-template-columns:auto auto minmax(0,1fr) 32px 76px}
+[data-fgb-narrow] [data-fgb-item=idle],[data-fgb-narrow] [data-fgb-item=buy]{display:grid!important;gap:0 8px;grid-template-rows:minmax(0,1fr) auto auto auto auto minmax(0,1fr);align-items:center!important}
+[data-fgb-narrow] [data-fgb-item=idle]{grid-template-columns:auto auto auto minmax(0,1fr) 32px 76px}
 [data-fgb-narrow] [data-fgb-item=buy]{grid-template-columns:minmax(0,1fr) auto 52px 28px 76px}
-[data-fgb-narrow] [data-fgb-item] [data-fgb-part=pic]{grid-area:1/1/6/2}
-[data-fgb-narrow] [data-fgb-item] [data-fgb-part=name]{grid-area:2/2/3/4;font-size:14px!important;line-height:18px!important}
+[data-fgb-narrow] [data-fgb-item] [data-fgb-part=pic]{grid-area:1/1/7/2}
+[data-fgb-narrow] [data-fgb-item] [data-fgb-part=name]{grid-area:2/2/3/5;font-size:14px!important;line-height:18px!important}
 [data-fgb-narrow] [data-fgb-item] [data-fgb-part=price]{grid-area:3/2/4/3;width:auto!important}
 [data-fgb-narrow] [data-fgb-item] [data-fgb-part=amount]{grid-area:3/3/4/4;width:auto!important;text-align:left!important;overflow:hidden!important;text-overflow:ellipsis}
 [data-fgb-narrow] [data-fgb-item=idle] [data-fgb-stock]{justify-content:flex-start}
 [data-fgb-narrow] [data-fgb-item=idle] [data-fgb-stock]::after{content:attr(data-fgb-stock) " in stock";font-size:12px}
-[data-fgb-narrow] [data-fgb-item] [data-fgb-part=stats]{grid-area:4/2/5/4}
+[data-fgb-narrow] [data-fgb-item] [data-fgb-part=stats]{grid-area:5/2/6/5}
 [data-fgb-narrow]:not([data-fgb-tall]) [data-fgb-item] [data-fgb-part=stats],[data-fgb-narrow] [data-fgb-item=idle]>[data-fgb=leaf]:not([class*=controlPanelButton]),[data-fgb-narrow] [data-fgb-item=idle] [data-fgb=flat]>[data-fgb=leaf]:not([class*=controlPanelButton]),[data-fgb-narrow] [data-fgb-item=idle] [data-fgb=flat]>[data-fgb=icon]{display:none!important}
-[data-fgb-narrow] [data-fgb-item] [data-fgb=leaf][class*=controlPanelButton]{grid-area:1/4/6/5;width:32px!important;height:var(--fgb-h)!important}
-[data-fgb-narrow] [data-fgb-item=idle] [data-fgb-part=act],[data-fgb-narrow] [data-fgb-item=buy] [data-fgb-part=act]{grid-area:1/5/6/6;height:calc(var(--fgb-h) - 1px)!important}
-[data-fgb-narrow] [data-fgb-spot]{grid-area:1/5/6/6}
-[data-fgb-narrow] [data-fgb-spot]::after{grid-area:1/5/6/6;height:calc(var(--fgb-h) - 1px)!important}
+[data-fgb-narrow] [data-fgb-item] [data-fgb=leaf][class*=controlPanelButton]{grid-area:1/5/7/6;width:32px!important;height:var(--fgb-h)!important}
+[data-fgb-narrow] [data-fgb-item=buy] [data-fgb-part=act]{grid-area:1/5/7/6}
+[data-fgb-narrow] [data-fgb-item=idle] [data-fgb-part=act]{grid-area:1/6/7/7}
+[data-fgb-narrow] [data-fgb-item=idle] [data-fgb-part=act],[data-fgb-narrow] [data-fgb-item=buy] [data-fgb-part=act]{height:calc(var(--fgb-h) - 1px)!important}
+[data-fgb-narrow] [data-fgb-spot]{grid-area:1/6/7/7}
+[data-fgb-narrow] [data-fgb-spot]::after{grid-area:1/6/7/7;height:calc(var(--fgb-h) - 1px)!important}
 [data-fgb-narrow] [data-fgb-item] [data-fgb-part=act],[data-fgb-narrow] [data-fgb-spot]::after{flex-basis:76px!important;width:76px!important}
 [data-fgb-narrow] [data-fgb-item=buy] [data-fgb-part=name]{grid-area:2/1/3/2}
 [data-fgb-narrow] [data-fgb-item=buy] [data-fgb-part=amount]{grid-area:3/1/4/2}
 [data-fgb-narrow] [data-fgb-item=buy] [data-fgb-part=price],[data-fgb-narrow] [data-fgb-item=buy] [data-fgb-part=pic],[data-fgb-narrow] [data-fgb-item][data-fgb-thumb]::after{display:none!important}
 [data-fgb-narrow] [data-fgb-item=buy] [data-fgb-part=amount][data-fgb-total]{font-size:0!important}
 [data-fgb-narrow] [data-fgb-item=buy] [data-fgb-part=amount] [data-fgb=total]{margin-left:0!important}
-[data-fgb-narrow] [data-fgb-item=buy] [data-fgb=leaf]{grid-area:1/2/6/3;max-width:36px!important;white-space:normal!important;text-align:center}
-[data-fgb-narrow] [data-fgb-item] [data-fgb-part=input]{grid-area:1/3/6/4;width:52px!important;font-size:16px!important}
-[data-fgb-narrow] [data-fgb-item=buy] [data-fgb-part=close]{grid-area:1/4/6/5;width:28px!important;height:calc(var(--fgb-h) - 1px)!important}
+[data-fgb-narrow] [data-fgb-item=buy] [data-fgb=leaf]{grid-area:1/2/7/3;max-width:36px!important;white-space:normal!important;text-align:center}
+[data-fgb-narrow] [data-fgb-item] [data-fgb-part=input]{grid-area:1/3/7/4;width:52px!important;font-size:16px!important}
+[data-fgb-narrow] [data-fgb-item=buy] [data-fgb-part=close]{grid-area:1/4/7/5;width:28px!important;height:calc(var(--fgb-h) - 1px)!important}
 [data-fgb-narrow] [data-fgb-item][data-fgb-msg]::before{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal!important}
+[data-fgb-narrow] [data-fgb-item][data-fgb-profit]::before{width:auto!important;text-align:left!important;grid-area:3/4/4/5}
+[data-fgb-narrow][data-fgb-tall] [data-fgb-item=idle][data-fgb-profit]::before{grid-area:4/2/5/5}
+[data-fgb-narrow]:not([data-fgb-tall])[data-fgb-profits] [data-fgb-item=idle] [data-fgb-stock]::after{content:"x" attr(data-fgb-stock)}
+[data-fgb-narrow] [data-fgb-item=buy][data-fgb-profit]::before{grid-area:4/1/5/2}
+[data-fgb-narrow]:not([data-fgb-tall]) [data-fgb-item=buy][data-fgb-profit]::before{grid-area:3/1/4/2;justify-self:end;max-width:55%}
+[data-fgb-narrow]:not([data-fgb-tall]) [data-fgb-item=buy][data-fgb-profit] [data-fgb=total]::before{content:none}
+[data-fgb-tall] [data-fgb-item][data-fgb-msg]::before{-webkit-line-clamp:4}
 [data-fgb-tall] [data-fgb-item] [data-fgb-part=pic]{width:56px!important}
 /* Tall rows: the button looks smaller than the area that can be pressed */
 [data-fgb-tall] [data-fgb-item] [data-fgb-part=act],[data-fgb-tall] [data-fgb-spot]::after,[data-fgb-tall] [data-fgb-item] [data-fgb-part=no]{border-width:14px 2px!important;border-radius:10px/22px!important}
@@ -217,8 +262,265 @@
         list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
         picture: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
         search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.9-3.9"/>',
+        settings: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',
         up: '<path d="m5 12 7-7 7 7M12 19V5"/>'
     };
+
+    // ---- Resale profit. Market values are TornW3B's; the sums are ours.
+    const FLIP_KEY = 'freaky-good-bazaar-list-flip';
+    const VALUES_KEY = 'freaky-good-bazaar-list-values';
+    const VALUES_URL = 'https://weav3r.dev/api/marketplace';
+    const VALUES_MS = 5 * 60 * 1000;
+    const RETRY_MS = 60 * 1000;
+    const flip = Object.assign({ show: true, sell: 'bazaar', bazaar: 99, market: 100, fee: 5, minReturn: 5, minProfit: 0, items: {} }, readStored(FLIP_KEY));
+    let flipsOn = false;
+    let settingsOpen = false;
+    let values = readStored(VALUES_KEY) ?? { at: 0, byName: {} };
+    let nextTry = 0;
+    let valuesFailed = false;
+
+    function readStored(key){
+        try {
+            const stored = JSON.parse(localStorage.getItem(key));
+            return stored != null && typeof stored === 'object' ? stored : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function store(key, value){
+        try {
+            localStorage.setItem(key, JSON.stringify(value));
+        } catch (error) {
+            // Blocked or full storage: it still holds until the page reloads.
+        }
+    }
+
+    function hasValues(){
+        return values.at > 0;
+    }
+
+    // One request for every item, and only while a bazaar is open and being looked at.
+    function refreshValues(){
+        const now = Date.now();
+        if (!flip.show || document.hidden || now < nextTry || now - values.at < VALUES_MS){
+            return;
+        }
+        nextTry = now + RETRY_MS;
+        const done = function(text){
+            const byName = {};
+            try {
+                JSON.parse(text).items.forEach(function(item){
+                    if (typeof item.item_name === 'string' && Number.isFinite(item.market_price) && item.market_price > 0){
+                        byName[item.item_name.toLowerCase()] = item.market_price;
+                    }
+                });
+            } catch (error) {
+                // Not the list: handled as a failure below.
+            }
+            valuesFailed = Object.keys(byName).length === 0;
+            if (!valuesFailed){
+                values = { at: Date.now(), byName: byName };
+                store(VALUES_KEY, values);
+            }
+            schedule();
+        };
+        const failed = function(){ done(''); };
+        if (typeof GM_xmlhttpRequest === 'function'){
+            GM_xmlhttpRequest({ method: 'GET', url: VALUES_URL, timeout: 20000, anonymous: true, headers: { Accept: 'application/json' },
+                onload: function(response){ done(response.status === 200 ? response.responseText : ''); }, onerror: failed, ontimeout: failed });
+        } else {
+            fetch(VALUES_URL, { credentials: 'omit' }).then(function(response){ return response.ok ? response.text() : ''; }).then(done, failed);
+        }
+    }
+
+    // What one of these brings in when you sell it, after the item market's fee.
+    function resale(value, name){
+        const percent = flip.items[name.toLowerCase()] ?? flip[flip.sell];
+        const price = Math.floor(value * percent / 100);
+        return flip.sell === 'market' ? Math.floor(price * (100 - flip.fee) / 100) : price;
+    }
+
+    function dollars(text){
+        return parseInt((String(text).match(/\$\s*([\d,]+)/)?.[1] ?? '').replace(/,/g, ''), 10);
+    }
+
+    function signed(amount){
+        return (amount < 0 ? '\u2212$' : '+$') + Math.abs(amount).toLocaleString('en-US');
+    }
+
+    function outcome(total){
+        return total < 0 ? 'Loss ' + signed(-total).slice(1) : 'Profit ' + signed(total);
+    }
+
+    // Profit on one, or null when the price or the market value is not known.
+    function profitOn(name, price){
+        const value = values.byName[name.toLowerCase()];
+        return flip.show && value != null && price > 0 ? resale(value, name) - price : null;
+    }
+
+    function flipGrade(profit, price){
+        if (profit <= 0){
+            return 'loss';
+        }
+        return profit >= flip.minProfit && profit / price * 100 >= flip.minReturn ? 'yes' : 'no';
+    }
+
+    function amountIn(input){
+        const amount = parseInt(input.value.replace(/\D/g, ''), 10);
+        return amount > 0 ? amount : 0;
+    }
+
+    // Turning it on sorts by Torn's own Delta, biggest discount first. One press, one sort.
+    function toggleFlips(){
+        flipsOn = !flipsOn;
+        if (flipsOn){
+            if (!flip.show){
+                flip.show = true;
+                store(FLIP_KEY, flip);
+                updateSettings();
+            }
+            const now = document.querySelector('.fgb-shop-sort [aria-pressed=true]');
+            if (now == null || now.dataset.word !== 'Delta' || now.dataset.way === 'descending'){
+                pressSort('Delta');
+            }
+        }
+        layoutShop();
+    }
+
+    function buildSettings(){
+        const box = document.createElement('div');
+        box.className = 'fgb-shop-settings';
+        box.innerHTML = '<span>Profit</span><div><button type="button" data-set="show"></button><small data-status></small></div>'
+            + '<span>You sell on</span><div role="group" aria-label="Where you sell"><button type="button" data-sell="bazaar">Bazaar</button><button type="button" data-sell="market">Item market</button></div>'
+            + '<span>Your price</span><div><input id="fgb-percent" inputmode="decimal" autocomplete="off" aria-label="Your price, percent of market value"><label for="fgb-percent">% of market value</label></div>'
+            + '<span data-fee>Fee</span><div data-fee><input id="fgb-fee" inputmode="decimal" autocomplete="off" aria-label="Item market fee, percent"><label for="fgb-fee">%</label><small>5 normally, 15 if you list anonymously</small></div>'
+            + '<span>Easy flip</span><div><label for="fgb-return">At least</label><input id="fgb-return" inputmode="decimal" autocomplete="off" aria-label="Smallest return, percent"><label for="fgb-return">% return and $</label><input id="fgb-profit" data-money inputmode="numeric" autocomplete="off" aria-label="Smallest profit on each item, dollars"><label for="fgb-profit">profit each</label></div>'
+            + '<span>Item prices</span><div><input id="fgb-item" data-wide autocomplete="off" placeholder="Item name" aria-label="Item name" list="fgb-names"><datalist id="fgb-names"></datalist><input id="fgb-item-percent" inputmode="decimal" autocomplete="off" placeholder="99" aria-label="Your price for this item, percent of market value"><label for="fgb-item-percent">%</label><button type="button" data-set="add" data-solid>Add</button></div>'
+            + '<span data-own></span><div data-own></div>'
+            + '<span>Example</span><div><span>Worth $10,000, bought for $5,000: <strong data-example></strong></span></div>';
+        const field = function(id){ return box.querySelector('#fgb-' + id); };
+        const number = function(input, low, high){
+            const value = parseFloat(input.value.replace(/[,$%\s]/g, ''));
+            const good = Number.isFinite(value) && value >= low && value <= high;
+            input.setAttribute('aria-invalid', String(!good));
+            return good ? value : null;
+        };
+        const changed = function(){
+            store(FLIP_KEY, flip);
+            updateSettings();
+            layoutShop();
+        };
+        [['percent', 1, 1000], ['fee', 0, 99], ['return', 0, 100000], ['profit', 0, 1e12]].forEach(function(one){
+            field(one[0]).addEventListener('input', function(){
+                const value = number(field(one[0]), one[1], one[2]);
+                if (value != null){
+                    flip[{ percent: flip.sell, fee: 'fee', return: 'minReturn', profit: 'minProfit' }[one[0]]] = value;
+                    changed();
+                }
+            });
+        });
+        const addItem = function(){
+            const name = field('item').value.replace(/\s+/g, ' ').trim();
+            const known = name !== '' && (!hasValues() || values.byName[name.toLowerCase()] != null);
+            field('item').setAttribute('aria-invalid', String(!known));
+            const percent = number(field('item-percent'), 1, 1000);
+            if (known && percent != null){
+                flip.items[name.toLowerCase()] = percent;
+                field('item').value = '';
+                field('item-percent').value = '';
+                changed();
+            }
+        };
+        box.addEventListener('keydown', function(event){
+            if (event.key === 'Enter' && /^fgb-item/.test(event.target.id)){
+                addItem();
+            }
+        });
+        box.addEventListener('click', function(event){
+            const button = event.target.closest('button');
+            if (button == null){
+                return;
+            }
+            if (button.dataset.sell != null){
+                flip.sell = button.dataset.sell;
+                changed();
+            } else if (button.dataset.set === 'show'){
+                flip.show = !flip.show;
+                flipsOn = flipsOn && flip.show;
+                changed();
+            } else if (button.dataset.set === 'add'){
+                addItem();
+            } else if (button.dataset.remove != null){
+                delete flip.items[button.dataset.remove];
+                changed();
+            }
+        });
+        return box;
+    }
+
+    // Fields being typed in are left alone.
+    function updateSettings(){
+        const box = document.querySelector('.fgb-shop-settings');
+        if (box == null){
+            return;
+        }
+        const put = function(id, value){
+            const input = box.querySelector('#fgb-' + id);
+            const text = value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+            if (input !== document.activeElement && input.value !== text){
+                input.value = text;
+                input.setAttribute('aria-invalid', 'false');
+            }
+        };
+        const say = function(el, text){
+            if (el.textContent !== text){
+                el.textContent = text;
+            }
+        };
+        put('percent', flip[flip.sell]);
+        put('fee', flip.fee);
+        put('return', flip.minReturn);
+        put('profit', flip.minProfit);
+        box.querySelectorAll('[data-sell]').forEach(function(button){ button.setAttribute('aria-pressed', String(button.dataset.sell === flip.sell)); });
+        box.querySelectorAll('[data-fee]').forEach(function(el){ el.hidden = flip.sell !== 'market'; });
+        const show = box.querySelector('[data-set=show]');
+        show.setAttribute('aria-pressed', String(flip.show));
+        say(show, flip.show ? 'Shown' : 'Hidden');
+        const minutes = Math.floor((Date.now() - values.at) / 60000);
+        say(box.querySelector('[data-status]'), !flip.show ? 'Nothing is downloaded while this is hidden'
+            : valuesFailed && !hasValues() ? 'Could not reach TornW3B, trying again soon'
+            : !hasValues() ? 'Getting market values from TornW3B'
+            : 'Market values from TornW3B, ' + (minutes < 1 ? 'just updated' : 'updated ' + minutes + ' min ago'));
+        const worth = Math.floor(10000 * flip[flip.sell] / 100);
+        say(box.querySelector('[data-example]'), signed((flip.sell === 'market' ? Math.floor(worth * (100 - flip.fee) / 100) : worth) - 5000));
+        const names = Object.keys(flip.items).sort();
+        const own = box.querySelector('div[data-own]');
+        const key = JSON.stringify(flip.items);
+        if (own.dataset.key !== key){
+            own.dataset.key = key;
+            own.replaceChildren(...names.map(function(name){
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.dataset.solid = '';
+                button.dataset.remove = name;
+                button.title = 'Remove';
+                button.textContent = name.replace(/(^|\s)\S/g, function(letter){ return letter.toUpperCase(); }) + ' ' + flip.items[name] + '%  \u00d7';
+                button.setAttribute('aria-label', 'Remove own price for ' + name);
+                return button;
+            }));
+        }
+        box.querySelectorAll('[data-own]').forEach(function(el){ el.hidden = names.length === 0; });
+        const list = box.querySelector('datalist');
+        if (list.dataset.at !== String(values.at) && settingsOpen){
+            list.dataset.at = String(values.at);
+            list.replaceChildren(...Object.keys(values.byName).map(function(name){
+                const option = document.createElement('option');
+                option.value = name.replace(/(^|\s)\S/g, function(letter){ return letter.toUpperCase(); });
+                return option;
+            }));
+        }
+    }
 
     function icon(name){
         return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + '</svg>';
@@ -262,7 +564,7 @@
         const root = list.closest('#bazaarRoot') ?? document.body;
         for (let at = list; at != null && at !== root; at = at.parentElement){
             for (let side = at.previousElementSibling; side != null; side = side.previousElementSibling){
-                tornBar = side.matches('.fgb-shop-bar,.fgb-shop-head') ? null : readTornBar(side);
+                tornBar = side.matches('.fgb-shop-bar,.fgb-shop-head,.fgb-shop-settings') ? null : readTornBar(side);
                 if (tornBar != null){
                     return tornBar;
                 }
@@ -354,7 +656,17 @@
         pictures.classList.add('fgb-shop-pictures');
         views.append(pictures, buildToggle('list', 'List view', function(){ return listOn; },
             function(on){ listOn = on; saveSetting(LIST_KEY, on); }));
-        bar.append(sort, search, views);
+        const settings = buildToggle('settings', 'Profit settings', function(){ return settingsOpen; },
+            function(on){ settingsOpen = on; });
+        settings.classList.add('fgb-shop-gear');
+        views.append(settings);
+        const flips = document.createElement('button');
+        flips.type = 'button';
+        flips.className = 'fgb-shop-flips';
+        flips.textContent = 'Easy flips';
+        flips.title = 'Biggest discounts first, with everything that is not an easy flip dimmed';
+        flips.addEventListener('click', toggleFlips);
+        bar.append(flips, sort, search, views);
         return bar;
     }
 
@@ -397,11 +709,12 @@
         if (head == null){
             head = document.createElement('div');
             head.className = 'fgb-shop-head';
-            head.innerHTML = '<span>Item</span><span>Price</span><span>Stock</span>';
+            head.innerHTML = '<span>Item</span><span>Price</span><span class="fgb-shop-head-profit">Profit each</span><span>Stock</span>';
         }
-        if (list.previousElementSibling !== head || head.previousElementSibling !== bar){
-            const focused = bar.contains(document.activeElement) ? document.activeElement : null;
-            list.before(bar, head);
+        const settings = document.querySelector('.fgb-shop-settings') ?? buildSettings();
+        if (list.previousElementSibling !== head || head.previousElementSibling !== settings || settings.previousElementSibling !== bar){
+            const focused = bar.contains(document.activeElement) || settings.contains(document.activeElement) ? document.activeElement : null;
+            list.before(bar, settings, head);
             focused?.focus();
         }
         const torn = findTornBar(list);
@@ -432,6 +745,14 @@
         }
         head.style.display = showColumns ? '' : 'none';
         bar.querySelector('.fgb-shop-pictures').hidden = !showColumns;
+        bar.querySelector('.fgb-shop-gear').hidden = !showColumns;
+        const flips = bar.querySelector('.fgb-shop-flips');
+        flips.hidden = !showColumns;
+        if (flips.getAttribute('aria-pressed') !== String(flipsOn)){
+            flips.setAttribute('aria-pressed', String(flipsOn));
+        }
+        settings.hidden = !(showColumns && settingsOpen);
+        updateSettings();
     }
 
     function findSortTitle(group, list){
@@ -461,7 +782,7 @@
 
     function removeHead(){
         showTornBar();
-        document.querySelectorAll('.fgb-shop-bar, .fgb-shop-head').forEach(function(el){ el.remove(); });
+        document.querySelectorAll('.fgb-shop-bar, .fgb-shop-head, .fgb-shop-settings').forEach(function(el){ el.remove(); });
     }
 
     function layoutShop(){
@@ -495,6 +816,9 @@
             return;
         }
         setMark(document.documentElement, 'data-fgb-pictures', picturesOn ? 'on' : 'off');
+        refreshValues();
+        setMark(document.documentElement, 'data-fgb-profits', flip.show && hasValues() ? '1' : null);
+        setMark(document.documentElement, 'data-fgb-flips', flipsOn && flip.show && hasValues() ? '1' : null);
         groups.forEach(function(group){
             setMark(group, 'data-fgb-group', '1');
             if (group.style.getPropertyValue('--fgb-h') !== height + 'px'){
@@ -536,6 +860,7 @@
     const pictures = new Map();
     const purchases = new WeakMap();
     const backdrops = new WeakSet();
+    let lastPurchase = null;
 
     function setThumb(item, name){
         const src = pictures.get(name);
@@ -566,6 +891,8 @@
 
     function clearShopItem(item){
         clearThumb(item);
+        setMark(item, 'data-fgb-profit', null);
+        setMark(item, 'data-fgb-flip', null);
         setMark(item, 'data-fgb-item', null);
         setMark(item, 'data-fgb-msg', null);
         item.querySelectorAll('[data-fgb],[data-fgb-part],[data-fgb-spot]').forEach(function(el){
@@ -628,6 +955,8 @@
         let part = function(el, name){ mark(el, 'data-fgb-part', name); };
         let msg = null;
         let thumbName = null;
+        let profitText = null;
+        let grade = null;
         part(step.act, 'act');
         mark(step.act, 'data-fgb-label', step.label);
         part(step.no, 'no');
@@ -675,13 +1004,25 @@
             }
             let stock = amount != null ? shopLabel(amount).match(/^\(?\s*([\d,]+)\s*in stock\s*\)?$/i) : null;
             mark(amount, 'data-fgb-stock', stock != null ? stock[1] : null);
+            let cost = price != null ? dollars(shopLabel(price)) : NaN;
+            let profit = name != null ? profitOn(shopLabel(name), cost) : null;
+            if (profit != null){
+                // One on the list, all of them once you have chosen how many.
+                let count = amountIn(step.input ?? { value: '1' });
+                profitText = step.name === 'buy' ? outcome(profit * count) : signed(profit);
+                grade = flipGrade(profit, cost);
+            } else if (step.name === 'idle' && flip.show && hasValues()){
+                profitText = '\u2013';
+                grade = 'loss';
+            }
             if (step.name === 'buy'){
                 // Torn puts the running total in with the stock.
                 let total = amount == null ? null : Array.from(amount.querySelectorAll('*')).find(function(el){ return /^\$[\d,.]+$/.test(shopLabel(el)); });
                 mark(total, 'data-fgb', 'total');
                 mark(amount, 'data-fgb-total', total != null ? '1' : null);
                 if (name != null){
-                    purchases.set(item, { name: shopLabel(name), price: price != null ? shopLabel(price) : '', input: step.input });
+                    lastPurchase = { name: shopLabel(name), price: price != null ? shopLabel(price) : '', input: step.input };
+                    purchases.set(item, lastPurchase);
                 }
                 thumbName = pic == null && name != null ? shopLabel(name) : null;
             } else {
@@ -766,6 +1107,15 @@
             if (msg === '' && step.name === 'confirm' && bought != null){
                 msg = describePurchase(bought);
             }
+            // Torn may swap the whole row, so fall back on the last purchase if its name is in the question.
+            let buying = bought ?? (lastPurchase != null && msg.includes(lastPurchase.name) ? lastPurchase : null);
+            if (step.name === 'confirm' && buying != null && msg !== ''){
+                let each = profitOn(buying.name, dollars(buying.price));
+                if (each != null && amountIn(buying.input) > 0){
+                    let total = each * amountIn(buying.input);
+                    msg += ' ' + outcome(total);
+                }
+            }
             thumbName = bought?.name ?? Array.from(pictures.keys()).filter(function(name){ return msg.includes(name); })
                 .sort(function(a, b){ return b.length - a.length; })[0] ?? '';
             let keep = [step.act, step.no, step.close].filter(Boolean);
@@ -809,6 +1159,8 @@
         } else {
             clearThumb(item);
         }
+        setMark(item, 'data-fgb-profit', profitText);
+        setMark(item, 'data-fgb-flip', grade);
         setMark(item, 'data-fgb-msg', msg);
         setMark(item, 'data-fgb-item', step.name);
     }
@@ -827,6 +1179,12 @@
     // Straight away, not on the next frame: waiting let Torn's own layout flash up after a purchase.
     new MutationObserver(layoutShop).observe(document.querySelector('#bazaarRoot') ?? document.body,
         { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+    // Typing a quantity changes no element, so Torn's page has to be listened to for it.
+    document.addEventListener('input', function(event){
+        if (event.target.closest?.('[data-fgb-item]') != null){
+            schedule();
+        }
+    }, true);
     window.addEventListener('hashchange', schedule);
     window.addEventListener('resize', function(){ showTornBar(); tornBar = null; schedule(); });
     schedule();

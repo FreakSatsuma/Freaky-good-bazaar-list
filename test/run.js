@@ -1,8 +1,10 @@
 const {chromium}=require('playwright');const fs=require('fs');const S=__dirname;
 const js=fs.readFileSync(S+'/../freaky-good-bazaar-list.user.js','utf8');const html=fs.readFileSync(S+'/bazaar-mock.html','utf8');
 (async()=>{const b=await chromium.launch();
+let asked=0;const NAMES=['Skirt','Boob Tube','Towel','Turtleneck','Microwave','Scrap Metal','Notepad','Shampoo','Television','Halterneck','Soap on a Rope','CD Player','Floor Cleaner','Spoon','Trout','Samurai Sword','Capri Pants'];
+const VALUES=JSON.stringify({items:NAMES.map((n,i)=>({item_id:i+1,item_name:n,market_price:[550,1000,830,1000,1375][i%5]*(i<5?1:4)}))});
 const go=async(q,vp)=>{const p=await b.newPage({viewport:{width:1300,height:700}});p.setDefaultTimeout(3000);p.on('pageerror',e=>console.log('ERR',q,e.message));
- await p.route('**/*',r=>r.request().url().includes('bazaar.php')?r.fulfill({contentType:'text/html',body:html}):r.abort());
+ await p.route('**/*',r=>r.request().url().includes('bazaar.php')?r.fulfill({contentType:'text/html',body:html}):r.request().url()==='https://weav3r.dev/api/marketplace'?(asked++,q.includes('w3bdown')?r.abort():r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:VALUES})):r.abort());
 
  if(vp)await p.setViewportSize(vp);await p.goto('https://www.torn.com/bazaar.php?userId=1'+q+'#/');await p.addScriptTag({content:js});await p.waitForTimeout(400);
 return p};
@@ -30,7 +32,7 @@ for(const q of ['&n=1','&n=2','&cols=1','&n=4']){const p=await go(q);console.log
 {const p=await go('&mute=1');
  console.log('live',JSON.stringify(await p.evaluate(()=>{const L=e=>Math.round(e.getBoundingClientRect().left);const row=document.querySelector('.item___G');const h=document.querySelectorAll('.fgb-shop-head span');const R=[...document.querySelectorAll('.item___G')].map(e=>e.getBoundingClientRect());
   const text=e=>{const r=document.createRange();r.selectNodeContents(e);return Math.round(r.getBoundingClientRect().left)};
-  return {box:[...document.querySelectorAll('canvas')].some(e=>e.offsetWidth>0),price:[L(h[1]),text(row.querySelector('.price___d'))],stock:[h[2],row.querySelector('.amount___K')].map(e=>Math.round(e.getBoundingClientRect().right)),stockLine:['.price___d','.amount___K'].map(q=>row.querySelector(q).offsetHeight),maxGap:Math.max(...R.slice(1).map((r,i)=>r.top-R[i].bottom)).toFixed(2),title:document.querySelector('.title___T').offsetHeight}})));
+  return {box:[...document.querySelectorAll('canvas')].some(e=>e.offsetWidth>0),price:[L(h[1]),text(row.querySelector('.price___d'))],stock:[h[3],row.querySelector('.amount___K')].map(e=>Math.round(e.getBoundingClientRect().right)),stockLine:['.price___d','.amount___K'].map(q=>row.querySelector(q).offsetHeight),maxGap:Math.max(...R.slice(1).map((r,i)=>r.top-R[i].bottom)).toFixed(2),title:document.querySelector('.title___T').offsetHeight}})));
  const it=()=>p.locator('.item___G').nth(4);
  await p.evaluate(()=>set(5,'buy'));await p.waitForTimeout(100);console.log('total',await p.evaluate(()=>{const t=document.querySelector('[data-fgb=total]'),a=t.closest('[data-fgb-part=amount]');return t.textContent+' one line '+(a.offsetHeight<=20)}));
  await p.screenshot({path:S+'/buy.png',clip:{x:410,y:0,width:800,height:300}});
@@ -52,6 +54,20 @@ for(const [q,vp] of [['&n=30'],['&n=30&hover=1'],['&n=30&cols=1',{width:390,heig
 {const p=await go('&n=30');const b=await p.evaluate(()=>{const r=[...document.querySelectorAll('.item___G')].map(e=>e.getBoundingClientRect());return {top:r[0].top,bottom:r[8].bottom}});let wrong=0,seen=0;const looks=new Set();
  for(const x of [440,520,700,900,1070,1105,1160])for(let y=Math.ceil(b.top)+1;y<b.bottom-1;y+=x===700?1:7){await p.mouse.move(x,y);const o=await p.evaluate(([x,y])=>{const lit=[...document.querySelectorAll('.item___G')].filter(e=>getComputedStyle(e).backgroundColor==='rgb(48, 48, 54)');const e=lit[0],r=e?.getBoundingClientRect(),i=e?.querySelector('img');return {ok:lit.length===1&&r.top<=y+1&&r.bottom>=y-1,look:i&&[getComputedStyle(i).borderWidth,i.offsetWidth,getComputedStyle(e.querySelector('svg')).opacity].join()}},[x,y]);seen++;if(!o.ok)wrong++;looks.add(o.look)}
  console.log('hover: spots',seen,'wrong',wrong,'looks',JSON.stringify([...looks]));await p.mouse.move(700,b.top+100);await p.screenshot({path:S+'/hover.png',clip:{x:410,y:0,width:800,height:300}})}
+// profit: Skirt costs 275 and is worth 550; Towel 825/830; Boob Tube 550/1,000
+{const p=await go('&n=30');const row=i=>p.evaluate(i=>{const e=document.querySelectorAll('.item___G')[i];return [e.dataset.fgbProfit,e.dataset.fgbFlip,getComputedStyle(e,'::before').content].join(' ')},i);
+ console.log('profit bazaar 99%',await row(0),'|',await row(1),'|',await row(2),'| no value:',await row(17));
+ console.log('profit heading lines up',await p.evaluate(()=>{const h=document.querySelector('.fgb-shop-head-profit').getBoundingClientRect(),e=document.querySelector('.item___G'),s=e.querySelector('.amount___K').getBoundingClientRect();return Math.round(h.right)===Math.round(s.left-12)}));
+ await p.click('[aria-label="Profit settings"]');await p.screenshot({path:S+'/settings.png'});await p.click('[data-sell=market]');console.log('item market 100% less 5%',await row(0));await p.screenshot({path:S+'/settings-market.png'});
+ await p.fill('#fgb-percent','110');console.log('110%',await row(0));await p.fill('#fgb-percent','abc');console.log('bad entry kept out',await row(0),await p.getAttribute('#fgb-percent','aria-invalid'));
+ await p.click('[data-sell=bazaar]');await p.fill('#fgb-item','skirt');await p.fill('#fgb-item-percent','80');await p.keyboard.press('Enter');console.log('own 80%',await row(0),'others',await row(1));
+ await p.click('[data-remove=skirt]');console.log('removed',await row(0));await p.click('[aria-label="Profit settings"]');
+ await p.click('.fgb-shop-flips');await p.waitForTimeout(80);console.log('flips',await p.evaluate(()=>[document.querySelector('.fgb-shop-sort [aria-pressed=true]').dataset.word,presses,...[0,1,2].map(i=>getComputedStyle(document.querySelectorAll('.item___G')[i]).opacity)].join()));await p.mouse.move(5,5);await p.screenshot({path:S+'/flips.png'});await p.click('.fgb-shop-flips');
+ await p.evaluate(()=>set(2,'buy'));await p.waitForTimeout(60);const one=await row(1);await p.fill('.buyAmountInput___i','1');await p.waitForTimeout(60);const b1=await row(1);await p.fill('.buyAmountInput___i','2');await p.waitForTimeout(60);console.log('stacks',one,'|',b1,'|',await row(1));await p.screenshot({path:S+'/profit-buy.png'});
+ await p.evaluate(()=>set(2,'confirm'));await p.waitForTimeout(450);console.log('on Yes',await p.evaluate(()=>document.querySelector('[data-fgb-msg]').dataset.fgbMsg));await p.screenshot({path:S+'/profit-yes.png'});
+ const before=asked;await p.reload();await p.addScriptTag({content:js});await p.waitForTimeout(200);console.log('reload asks again:',asked-before,await row(0));
+ await p.click('[aria-label="Profit settings"]');await p.click('[data-set=show]');console.log('hidden',await row(0),await p.evaluate(()=>document.documentElement.hasAttribute('data-fgb-profits')))}
+{const p=await go('&n=30&w3bdown=1');console.log('TornW3B down',await p.evaluate(()=>[document.querySelectorAll('[data-fgb-profit]').length,document.querySelectorAll('[data-fgb-item=idle]').length,document.querySelector('[data-status]').textContent].join()))}
 // sorting and searching through Torn's own bar
 {const p=await go('');const st=()=>p.evaluate(()=>({first:document.querySelector('.item___G .name___B')?.textContent,on:document.querySelector('.fgb-shop-sort [aria-pressed=true]')?.getAttribute('aria-label'),presses,torn:document.querySelector('.bar___T').offsetHeight,rows:document.querySelectorAll('.item___G').length,search:document.querySelector('.fgb-shop-search input').value,focus:document.activeElement.tagName}));
  console.log('sort',JSON.stringify(await st()));
