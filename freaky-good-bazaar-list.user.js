@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.5.1
+// @version      1.6.0
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -173,6 +173,12 @@
 [data-fgb-item=idle][data-fgb-locked] [data-fgb-spot]::after{content:"Locked"}
 [data-fgb-item=idle][data-fgb-locked] [data-fgb-part=name]{color:var(--fgb-muted)!important}
 
+/* A $1 listing that is open to you: a green outline that stays, and one shake when it comes into view */
+[data-fgb-item=idle][data-fgb-open]{outline:2px solid var(--fgb-gain);outline-offset:-2px}
+[data-fgb-item=idle][data-fgb-cheer]{animation:fgb-shake .36s cubic-bezier(.36,.07,.19,.97)}
+/* Easy flips: rows trade places by sliding, so Torn's own order and heights are untouched */
+[data-fgb-item][data-fgb-moved]{top:var(--fgb-move)!important;z-index:1}
+[data-fgb-flips] [data-fgb-list] [class*=row___]{overflow:visible!important}
 /* Not enough money: one shake and a red outline that fades */
 [data-fgb-item][data-fgb-shake]{outline:2px solid transparent;outline-offset:-2px;animation:fgb-shake .36s cubic-bezier(.36,.07,.19,.97),fgb-short .9s ease-out}
 @keyframes fgb-shake{15%{transform:translateX(-5px)}35%{transform:translateX(5px)}55%{transform:translateX(-4px)}75%{transform:translateX(3px)}}
@@ -247,7 +253,7 @@
 [data-fgb-tall] [data-fgb-item] [data-fgb-part=pic]{width:56px!important}
 /* Tall rows: the button looks smaller than the area that can be pressed */
 [data-fgb-tall] [data-fgb-item] [data-fgb-part=act],[data-fgb-tall] [data-fgb-spot]::after,[data-fgb-tall] [data-fgb-item] [data-fgb-part=no]{border-width:14px 2px!important;border-radius:10px/22px!important}
-@media (prefers-reduced-motion:reduce){[data-fgb-item][data-fgb-shake]{animation:fgb-short .9s ease-out}.fgb-shop-bar button{transition:none}}
+@media (prefers-reduced-motion:reduce){[data-fgb-item][data-fgb-shake]{animation:fgb-short .9s ease-out}[data-fgb-item=idle][data-fgb-cheer]{animation:none}.fgb-shop-bar button{transition:none}}
 `);
 
     function readSetting(key){
@@ -911,6 +917,67 @@
             }
             Array.from(group.children).forEach(layoutShopItem);
         });
+        sinkLocked(groups, rowHeight, height);
+    }
+
+    // Torn's Delta sort puts every $1 listing first. With Easy flips on, the locked ones trade places
+    // with the rows below them. Only rows Torn has already drawn can move: it draws a few screens' worth.
+    function sinkLocked(groups, rowHeight, height){
+        const slots = [];
+        const even = groups.every(function(group){ return Math.abs(group.closest('[class*=row___]').offsetHeight - rowHeight) <= 1; });
+        if (document.documentElement.hasAttribute('data-fgb-flips') && even){
+            groups.forEach(function(group){
+                const top = group.closest('[class*=row___]').offsetTop;
+                Array.from(group.children).forEach(function(item, index){ slots.push({ item: item, top: top + index * height }); });
+            });
+            slots.sort(function(a, b){ return a.top - b.top; });
+        }
+        const isSunk = function(slot){ return slot.item.hasAttribute('data-fgb-locked'); };
+        const wanted = new Map();
+        slots.filter(function(slot){ return !isSunk(slot); }).concat(slots.filter(isSunk)).forEach(function(slot, index){
+            const by = Math.round((slots[index].top - slot.top) * 100) / 100;
+            if (by !== 0){
+                wanted.set(slot.item, by + 'px');
+            }
+        });
+        groups.forEach(function(group){
+            Array.from(group.children).forEach(function(item){ moveRow(item, wanted.get(item)); });
+        });
+    }
+
+    function moveRow(item, by){
+        setMark(item, 'data-fgb-moved', by != null ? '1' : null);
+        if (by == null){
+            item.style.removeProperty('--fgb-move');
+        } else if (item.style.getPropertyValue('--fgb-move') !== by){
+            item.style.setProperty('--fgb-move', by);
+        }
+    }
+
+    // Shakes a listing once, when it is first really on screen: Torn draws rows well before that.
+    const cheered = new WeakSet();
+    const inView = new IntersectionObserver(function(entries){
+        entries.forEach(function(entry){
+            const item = entry.target;
+            if (entry.isIntersecting && item.hasAttribute('data-fgb-open') && !cheered.has(item)){
+                cheered.add(item);
+                setMark(item, 'data-fgb-cheer', '1');
+                setTimeout(function(){ setMark(item, 'data-fgb-cheer', null); }, 500);
+            }
+        });
+    }, { threshold: 1 });
+
+    function markOpen(item, isOpen){
+        if (isOpen === item.hasAttribute('data-fgb-open')){
+            return;
+        }
+        setMark(item, 'data-fgb-open', isOpen ? '1' : null);
+        if (isOpen){
+            inView.observe(item);
+        } else {
+            inView.unobserve(item);
+            cheered.delete(item);
+        }
     }
 
     const SHOP_MIN_ROW_PX = 22;
@@ -974,6 +1041,8 @@
     }
 
     function clearShopItem(item){
+        markOpen(item, false);
+        moveRow(item, null);
         clearThumb(item);
         setMark(item, 'data-fgb-locked', null);
         setMark(item, 'data-fgb-profit', null);
@@ -1095,6 +1164,7 @@
         let thumbName = null;
         let profitText = null;
         let grade = null;
+        let isOpen = false;
         part(step.act, 'act');
         mark(step.act, 'data-fgb-label', step.label);
         part(step.no, 'no');
@@ -1148,6 +1218,7 @@
             }
             let cost = price != null ? priceIn(price) : NaN;
             let profit = name != null ? profitOn(shopLabel(name), cost) : null;
+            isOpen = step.name === 'idle' && cost === 1 && !step.locked;
             if (step.locked){
                 // Not for sale to you, so there is no profit to show.
                 profitText = flip.show && (hasValues() || hasPawn()) ? '\u2013' : null;
@@ -1321,6 +1392,7 @@
         } else {
             clearThumb(item);
         }
+        markOpen(item, isOpen);
         setMark(item, 'data-fgb-locked', step.locked ? '1' : null);
         setMark(item, 'data-fgb-profit', profitText);
         setMark(item, 'data-fgb-flip', grade);
