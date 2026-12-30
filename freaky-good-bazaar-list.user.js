@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.6.1
+// @version      1.6.2
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -178,7 +178,7 @@
 [data-fgb-item=idle][data-fgb-cheer]{animation:fgb-shake .36s cubic-bezier(.36,.07,.19,.97)}
 /* Easy flips: rows trade places by sliding, so Torn's own order and heights are untouched */
 [data-fgb-item][data-fgb-moved]{top:var(--fgb-move)!important;z-index:1}
-[data-fgb-flips] [data-fgb-list] [class*=row___]{overflow:visible!important}
+[data-fgb-flips] [data-fgb-free]{overflow:visible!important;z-index:auto!important}
 /* Not enough money: one shake and a red outline that fades */
 [data-fgb-item][data-fgb-shake]{outline:2px solid transparent;outline-offset:-2px;animation:fgb-shake .36s cubic-bezier(.36,.07,.19,.97),fgb-short .9s ease-out}
 @keyframes fgb-shake{15%{transform:translateX(-5px)}35%{transform:translateX(5px)}55%{transform:translateX(-4px)}75%{transform:translateX(3px)}}
@@ -295,8 +295,9 @@
     const PAWN_MAX_MS = 30 * 60 * 1000;
     const VALUES_MS = 5 * 60 * 1000;
     const RETRY_MS = 60 * 1000;
-    const flip = Object.assign({ show: true, sell: 'bazaar', bazaar: 99, market: 100, fee: 5, minReturn: 5, minProfit: 0, pawn: false, tier: 'regular', items: {} }, readStored(FLIP_KEY));
-    let flipsOn = false;
+    const flip = Object.assign({ show: true, sell: 'bazaar', bazaar: 99, market: 100, fee: 5, minReturn: 5, minProfit: 0, pawn: false, tier: 'regular', flips: false, items: {} }, readStored(FLIP_KEY));
+    // Stays as you left it on every bazaar. Opening a page never presses Torn's sort: only you do that.
+    let flipsOn = flip.flips && flip.show;
     let settingsOpen = false;
     const values = Object.assign({ at: 0, byName: {} }, readStored(VALUES_KEY), { key: VALUES_KEY, url: VALUES_URL, nextTry: 0, failed: false, read: readValues });
     const pawn = Object.assign({ at: 0, byName: {} }, readStored(PAWN_KEY), { key: PAWN_KEY, url: PAWN_URL, nextTry: 0, failed: false, read: readPawn });
@@ -447,6 +448,8 @@
     // Turning it on sorts by Torn's own Delta, biggest discount first. One press, one sort.
     function toggleFlips(){
         flipsOn = !flipsOn;
+        flip.flips = flipsOn;
+        store(FLIP_KEY, flip);
         if (flipsOn){
             if (!flip.show){
                 flip.show = true;
@@ -528,7 +531,7 @@
                 changed();
             } else if (button.dataset.set === 'show'){
                 flip.show = !flip.show;
-                flipsOn = flipsOn && flip.show;
+                flipsOn = flip.flips && flip.show;
                 changed();
             } else if (button.dataset.set === 'add'){
                 addItem();
@@ -755,7 +758,7 @@
         flips.type = 'button';
         flips.className = 'fgb-shop-flips';
         flips.textContent = 'Easy flips';
-        flips.title = 'Best returns first, with everything that is not an easy flip dimmed';
+        flips.title = 'Pawn Hub first if you use it, then best returns, with everything that is not an easy flip dimmed';
         flips.addEventListener('click', toggleFlips);
         bar.append(flips, sort, search, views);
         return bar;
@@ -866,6 +869,7 @@
         });
         document.querySelectorAll('[data-fgb-item]').forEach(clearShopItem);
         document.querySelectorAll('[data-fgb-moved]').forEach(function(item){ moveRow(item, null); });
+        document.querySelectorAll('[data-fgb-free]').forEach(function(el){ setMark(el, 'data-fgb-free', null); });
         document.querySelectorAll('[data-fgb-group]').forEach(function(group){
             group.removeAttribute('data-fgb-group');
             group.style.removeProperty('--fgb-h');
@@ -921,12 +925,13 @@
         orderRows(groups, rowHeight, height);
     }
 
-    // With Easy flips on: easy flips first, best return at the top, then the rest as Torn has it, then
-    // $1 listings locked to you. Only rows Torn has already drawn can move, and only while the top of
+    // With Easy flips on: anything Pawn Hub pays you a profit on, then the other easy flips, each with the
+    // best return first, then the rest as Torn has it, then $1 listings locked to you. Only rows Torn has already drawn can move, and only while the top of
     // the list is among them: further down, rows moved up would end up above the screen, out of sight.
-    const FLIP = 0;
-    const PLAIN = 1;
-    const SUNK = 2;
+    const PAWN = 0;
+    const FLIP = 1;
+    const PLAIN = 2;
+    const SUNK = 3;
     const ranks = new WeakMap();
     let ranksByPlace = new Map();
 
@@ -934,13 +939,21 @@
         const slots = [];
         const rows = groups.map(function(group){ return group.closest('[class*=row___]'); });
         const list = groups[0].closest('[class*=itemsContainner]');
-        const top = Math.min(...rows.map(function(row){ return row.getBoundingClientRect().top; }));
+        // Measured on screen, not with offsetTop: Torn places a wrapper around each row, so every row's
+        // offsetTop is 0 and they would all seem to be in the same spot.
+        const start = list.getBoundingClientRect().top;
+        const tops = rows.map(function(row){ return row.getBoundingClientRect().top - start; });
         const even = rows.every(function(row){ return Math.abs(row.offsetHeight - rowHeight) <= 1; });
-        if (document.documentElement.hasAttribute('data-fgb-flips') && even && top - list.getBoundingClientRect().top < rowHeight){
+        if (document.documentElement.hasAttribute('data-fgb-flips') && even && Math.min(...tops) < rowHeight){
             groups.forEach(function(group, at){
-                Array.from(group.children).forEach(function(item, index){ slots.push({ item: item, top: rows[at].offsetTop + index * height }); });
+                Array.from(group.children).forEach(function(item, index){ slots.push({ item: item, top: tops[at] + index * height }); });
             });
             slots.sort(function(a, b){ return a.top - b.top; });
+            // Never put one row on top of another: if the places do not add up, nothing moves.
+            if (slots.some(function(slot, index){ return index > 0 && slot.top - slots[index - 1].top < height - 1.5; })){
+                slots.length = 0;
+            }
+            rows.forEach(freeRow);
         }
         const seen = new Map();
         slots.forEach(function(slot){
@@ -951,7 +964,7 @@
         ranksByPlace = seen;
         const wanted = new Map();
         slots.slice().sort(function(a, b){
-            return a.rank.tier - b.rank.tier || (a.rank.tier === FLIP && a.rank.gain !== b.rank.gain ? b.rank.gain - a.rank.gain : a.top - b.top);
+            return a.rank.tier - b.rank.tier || (a.rank.tier <= FLIP && a.rank.gain !== b.rank.gain ? b.rank.gain - a.rank.gain : a.top - b.top);
         }).forEach(function(slot, index){
             const by = Math.round((slots[index].top - slot.top) * 100) / 100;
             if (by !== 0){
@@ -961,6 +974,13 @@
         groups.forEach(function(group){
             Array.from(group.children).forEach(function(item){ moveRow(item, wanted.get(item)); });
         });
+    }
+
+    // The wrappers around one row must not cut it off or keep it underneath its neighbours.
+    function freeRow(row){
+        for (let el = row; el != null && el.querySelectorAll('[data-fgb-group]').length === 1 && !el.matches('[class*=itemsContainner]'); el = el.parentElement){
+            setMark(el, 'data-fgb-free', '1');
+        }
     }
 
     function moveRow(item, by){
@@ -1184,6 +1204,7 @@
         let grade = null;
         let isOpen = false;
         let gain = 0;
+        let isPawn = false;
         part(step.act, 'act');
         mark(step.act, 'data-fgb-label', step.label);
         part(step.no, 'no');
@@ -1238,6 +1259,7 @@
             let cost = price != null ? priceIn(price) : NaN;
             let profit = name != null ? profitOn(shopLabel(name), cost) : null;
             isOpen = step.name === 'idle' && cost === 1 && !step.locked;
+            isPawn = profit?.pawn === true;
             gain = profit?.each != null ? profit.each / cost : cost === 1 ? Infinity : 0;
             if (step.locked){
                 // Not for sale to you, so there is no profit to show.
@@ -1414,7 +1436,7 @@
         }
         markOpen(item, isOpen);
         if (step.name === 'idle'){
-            ranks.set(item, { tier: step.locked ? SUNK : grade === 'yes' ? FLIP : PLAIN, gain: gain });
+            ranks.set(item, { tier: step.locked ? SUNK : grade === 'yes' ? (isPawn ? PAWN : FLIP) : PLAIN, gain: gain });
         } else {
             ranks.delete(item);
         }

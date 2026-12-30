@@ -6,7 +6,7 @@ A Tampermonkey / Violentmonkey userscript for [Torn](https://www.torn.com) that 
 - **One toolbar**: sorting, search and the view switches share one line above the list, in place of Torn's own bar. Press a sort again to reverse it, if Torn does.
 - **Pictures on or off**: the picture button hides or shows them. **List view** off brings back Torn's own layout and sort bar.
 - **Profit on every item**: what you would make reselling it, using market values from [TornW3B](https://weav3r.dev/). It adds up with the quantity you are buying, and shows again on the Yes row.
-- **Easy flips**: one press sorts by Torn's Delta, moves the easy flips to the top with the best return first, and dims everything else. Torn draws only part of a long bazaar at a time, so only flips it has drawn can move up; scroll down to see the rest in Torn's order.
+- **Easy flips**: one press sorts by Torn's Delta, moves the easy flips to the top with the best return first (anything Pawn Hub pays you a profit on goes above the rest, if you use it), and dims everything else. It stays on for every bazaar until you turn it off; opening a bazaar never presses a sort for you, so the rest stays in Torn's default order until you do. Torn draws only part of a long bazaar at a time, so only flips it has drawn can move up; scroll down to see the rest in Torn's order.
 - **Pawn Hub**: if you sell plushies and flowers to [Pawn Hub](https://z0cl.eu/PawnHub/index.php), say so in the settings and choose regular or premium. Profit on those items then uses its prices, marked PH. Any profit there counts as an easy flip, whatever your minimums are. Items it has too many of say Overstock and never count as easy flips.
 - **$1 listings**: Torn opens each one to a few players picked at random. Ones that are not open to you say Locked and cannot be pressed; ones that are get a green outline, shake once when they come into view, and count as easy flips. With Easy flips on, locked ones move below the rest in the same way.
 - **Not enough money**: the row shakes once with a red outline instead of showing Torn's message.
@@ -33,6 +33,7 @@ Create a new script in Tampermonkey, paste in all of `freaky-good-bazaar-list.us
 - A buying step the script does not recognise is shown as Torn draws it. The Yes/No and "You bought" steps were built from a screen recording, so check those first if something looks off. In the live recording Torn went straight from the loading dots to the next item, with no "You bought" step.
 - Sorting and search go through Torn's own controls, because Torn only loads the items near where you have scrolled. They are found by their words; if they cannot be found, Torn's bar stays visible and the script shows none of its own.
 - Torn sets the discount right against the price with no space ("$7,500" then "9%"). Read prices with `priceIn`, never from the row's joined text.
+- Torn puts each row in a wrapper and only places the wrapper, so a row's `offsetTop` is always 0. Measure rows with `getBoundingClientRect`.
 - Test: `node test/run.js` (needs Playwright). It runs the script on `test/bazaar-mock.html` and saves screenshots in `test/`.
 
 ## Credits

@@ -1,7 +1,8 @@
 <!DOCTYPE html><html><head><style>
 body{margin:0;background:#222;color:#ddd;font:12px Arial}#bazaarRoot{width:784px;margin:20px 0 0 420px;background:#333}
 button{background:none;border:0;color:inherit}
-.itemsContainner___a{position:relative}.row___L{position:absolute;left:0;width:100%;height:80px;border-bottom:1px solid #222;box-sizing:border-box}
+.itemsContainner___a{position:relative}/* As on live Torn: the row sits inside a wrapper, and only the wrapper is placed */
+.wrap{position:absolute;left:0;width:100%;height:80px}.row___L{position:relative;height:80px;border-bottom:1px solid #222;box-sizing:border-box}
 .rowItems___x{display:flex;height:100%}.item___G{position:relative;width:261px;height:80px}
 .itemDescription___j{display:flex;height:100%;padding:14px 10px;box-sizing:border-box}
 .imgBar___D{position:relative;width:100px;height:50px;background:#111}.imgBar___D img{width:100px;height:50px}
@@ -49,7 +50,7 @@ const kept={};function itemEl(it){const mute=Q.has('mute');const d=mute&&kept[it
  if(st==='confirm'){const t=div?'div':'button';d.insertAdjacentHTML('beforeend',`<div class="confirm___q">${mute?'':`Buy ${it.amt} x ${it.name} for $${it.price*it.amt}?`}${X}<div><${t} class="y">Yes</${t}> <${t} class="n">No</${t}></div></div>`);d.querySelector('.y').onclick=()=>{if(it.price*it.amt>cash()){set(it.id,'wait');setTimeout(()=>poor==='idle'?set(null,null):set(it.id,poor==='form'?'buy':'broke',window.failed=true),120);return}bought.push(it.name);set(it.id,'wait');setTimeout(()=>set(it.id,'done'),150)};d.querySelector('.n').onclick=()=>set(null,null)}
  if(st==='done')d.insertAdjacentHTML('beforeend',`<div class="confirm___q success"><span>You bought ${it.amt} x ${it.name}</span><br>from Someone's bazaar<br>for a total of $${it.price*it.amt}${X}</div>`);
  const x=d.querySelector('.close___c');if(x)x.onclick=finish;return d}
-let range='';function render(f){const rows=Math.ceil(items.length/C);list.style.cssText=`position:relative;height:${rows*80}px`;const top=scrollY;const a=Math.max(0,Math.floor(top/80)-2),b=Math.min(rows,a+16);if(!f&&range===a+','+b)return;range=a+','+b;list.innerHTML='';for(let r=a;r<b;r++){const R=document.createElement('div');R.className='row___L';R.style.top=r*80+'px';R.innerHTML='<div class="rowItems___x"></div>';items.slice(r*C,r*C+C).forEach(i=>R.firstChild.append(itemEl(i)));list.append(R)}}
+let range='';function render(f){const rows=Math.ceil(items.length/C);list.style.cssText=`position:relative;height:${rows*80}px`;const top=scrollY;const a=Math.max(0,Math.floor(top/80)-2),b=Math.min(rows,a+16);if(!f&&range===a+','+b)return;range=a+','+b;list.innerHTML='';for(let r=a;r<b;r++){const W=document.createElement('div');W.className='wrap';W.style.top=r*80+'px';const R=document.createElement('div');R.className='row___L';W.append(R);R.innerHTML='<div class="rowItems___x"></div>';items.slice(r*C,r*C+C).forEach(i=>R.firstChild.append(itemEl(i)));list.append(W)}}
 document.addEventListener('click',e=>{if(open&&!e.target.closest('.item___G')&&e.target.isConnected)finish()});
 addEventListener('scroll',()=>render());render(true);
 </script></body></html>
