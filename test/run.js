@@ -1,10 +1,12 @@
 const {chromium}=require('playwright');const fs=require('fs');const S=__dirname;
 const js=fs.readFileSync(S+'/../freaky-good-bazaar-list.user.js','utf8');const html=fs.readFileSync(S+'/bazaar-mock.html','utf8');
 (async()=>{const b=await chromium.launch();
+let pawnAsked=0;const PAWN=JSON.stringify({prices:Object.fromEntries([['Camel Plushie',73900,73950,false],['Panda Plushie',49800,49950,true],['Dahlia',3500,3650,false],['Orchid',4400,4450,false]].map(([name,regular_price,premium_price,overstock],i)=>[i,{name,regular_price,premium_price,overstock}]))});
 let asked=0;const NAMES=['Skirt','Boob Tube','Towel','Turtleneck','Microwave','Scrap Metal','Notepad','Shampoo','Television','Halterneck','Soap on a Rope','CD Player','Floor Cleaner','Spoon','Trout','Samurai Sword','Capri Pants'];
-const VALUES=JSON.stringify({items:NAMES.map((n,i)=>({item_id:i+1,item_name:n,market_price:[550,1000,830,1000,1375][i%5]*(i<5?1:4)}))});
+const VALUES=JSON.stringify({items:[{item_name:'Camel Plushie',market_price:73345},{item_name:'Panda Plushie',market_price:49396},{item_name:'Dahlia',market_price:3448}].concat(NAMES.map((n,i)=>({item_id:i+1,item_name:n,market_price:[550,1000,830,1000,1375][i%5]*(i<5?1:4)})))});
 const go=async(q,vp)=>{const p=await b.newPage({viewport:{width:1300,height:700}});p.setDefaultTimeout(3000);p.on('pageerror',e=>console.log('ERR',q,e.message));
- await p.route('**/*',r=>r.request().url().includes('bazaar.php')?r.fulfill({contentType:'text/html',body:html}):r.request().url()==='https://weav3r.dev/api/marketplace'?(asked++,q.includes('w3bdown')?r.abort():r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:VALUES})):r.abort());
+ await p.route('**/*',r=>r.request().url().includes('bazaar.php')?r.fulfill({contentType:'text/html',body:html})
+ :r.request().url()==='https://z0cl.eu/PawnHub/api.php?selections=prices'?(pawnAsked++,q.includes('phdown')?r.abort():r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:PAWN})):r.request().url()==='https://weav3r.dev/api/marketplace'?(asked++,q.includes('w3bdown')?r.abort():r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:VALUES})):r.abort());
 
  if(vp)await p.setViewportSize(vp);await p.goto('https://www.torn.com/bazaar.php?userId=1'+q+'#/');await p.addScriptTag({content:js});await p.waitForTimeout(400);
 return p};
@@ -81,6 +83,16 @@ await Promise.all([['words',1],['odd',1],['idle',1],['form',1],['words',1,'&mute
  for(let i=0;i<4;i++){await p.evaluate(()=>document.querySelector('#bazaarRoot').classList.toggle('z'));await p.waitForTimeout(300)}
  console.log('short of money',w,extra||'',o,'| before Yes',early,'shakes',await p.evaluate(()=>shakes),'row',await p.evaluate(()=>window.shook??'-'),'left on',await p.evaluate(()=>document.querySelectorAll('[data-fgb-shake]').length));
  if(w==='words'){await p.locator('[data-fgb-item=note] [data-fgb-part=act]').click();await p.waitForTimeout(60);console.log(' closed',extra||'',await p.evaluate(()=>S().step))}await p.close()}));
+// Pawn Hub: Camel 73,000, Panda 40,000 (overstocked), Dahlia 3,520, Orchid 4,500, then ordinary items
+{const p=await go('&n=30&plush=1');const rows=()=>p.evaluate(()=>[0,1,2,3,4].map(i=>{const e=document.querySelectorAll('.item___G')[i];return e.dataset.fgbProfit+' '+e.dataset.fgbFlip}).join(' | '));
+ console.log('pawn not used',pawnAsked,await rows());await p.click('[aria-label="Profit settings"]');console.log('pawn tier asked first:',await p.locator('[data-tier=premium]').isVisible());
+ await p.click('[data-pawn=yes]');await p.waitForTimeout(150);console.log('pawn regular',await rows());await p.click('[data-tier=premium]');console.log('pawn premium',await rows(),'|',await p.textContent('[data-pawn-status]'));await p.mouse.move(5,5);await p.screenshot({path:S+'/pawn.png'});
+ await p.fill('#fgb-item','Camel Plushie');await p.fill('#fgb-item-percent','110');await p.click('[data-set=add]');console.log('pawn own price first',await rows());await p.click('[data-remove]');
+ await p.click('[aria-label="Profit settings"]');await p.click('.fgb-shop-flips');await p.mouse.move(5,5);await p.waitForTimeout(80);console.log('pawn dimmed',await p.evaluate(()=>[0,1,2,3].map(i=>getComputedStyle(document.querySelectorAll('.item___G')[i]).opacity).join()));
+ for(const i of [1,2]){await p.evaluate(i=>set(i,'buy'),i);await p.waitForTimeout(80);const b=await p.evaluate(()=>document.querySelector('[data-fgb-item=buy]').dataset.fgbProfit);if(i===1)await p.screenshot({path:S+'/pawn-buy.png'});await p.evaluate(i=>set(i,'confirm'),i);await p.waitForTimeout(80);console.log('pawn buying 3:',b,'|',await p.evaluate(()=>document.querySelector('[data-fgb-msg]').dataset.fgbMsg))}
+ const a=pawnAsked;await p.reload();await p.addScriptTag({content:js});await p.waitForTimeout(200);console.log('pawn kept after reload',await rows(),'asked again',pawnAsked-a);
+ await p.evaluate(()=>{const k='freaky-good-bazaar-list-pawnhub',v=JSON.parse(localStorage.getItem(k));v.at-=40*60000;localStorage.setItem(k,JSON.stringify(v))});}
+{const p=await go('&n=30&plush=1&phdown=1');await p.click('[aria-label="Profit settings"]');await p.click('[data-pawn=yes]');await p.waitForTimeout(150);console.log('pawn down',await p.evaluate(()=>document.querySelector('.item___G').dataset.fgbProfit),await p.textContent('[data-pawn-status]'))}
 // sorting and searching through Torn's own bar
 {const p=await go('');const st=()=>p.evaluate(()=>({first:document.querySelector('.item___G .name___B')?.textContent,on:document.querySelector('.fgb-shop-sort [aria-pressed=true]')?.getAttribute('aria-label'),presses,torn:document.querySelector('.bar___T').offsetHeight,rows:document.querySelectorAll('.item___G').length,search:document.querySelector('.fgb-shop-search input').value,focus:document.activeElement.tagName}));
  console.log('sort',JSON.stringify(await st()));

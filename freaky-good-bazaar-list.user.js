@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.4.0
+// @version      1.5.0
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -12,6 +12,7 @@
 // @grant        GM_addStyle
 // @grant        GM_xmlhttpRequest
 // @connect      weav3r.dev
+// @connect      z0cl.eu
 // ==/UserScript==
 
 /*
@@ -20,8 +21,9 @@
  * to Torn's own sort buttons and search box, one press for each press of yours.
  *
  * To work out profit it downloads TornW3B's public list of market values (weav3r.dev), at most once
- * every five minutes while a bazaar is open. Nothing about you or the bazaar is sent. Turning profit off
- * in the settings stops that. Settings and the downloaded list are kept in this browser.
+ * every five minutes while a bazaar is open. If you say in the settings that you sell to Pawn Hub, its
+ * public price list (z0cl.eu) is downloaded the same way. Nothing about you or the bazaar is sent.
+ * Turning profit off in the settings stops both. Settings and the lists are kept in this browser.
  *
  * Torn draws a bazaar as groups (rows) of up to three items, and only the groups near the screen
  * exist. Stacking each group's items inside the group's own height gives one column without
@@ -281,14 +283,17 @@
     const FLIP_KEY = 'freaky-good-bazaar-list-flip';
     const VALUES_KEY = 'freaky-good-bazaar-list-values';
     const VALUES_URL = 'https://weav3r.dev/api/marketplace';
+    const PAWN_KEY = 'freaky-good-bazaar-list-pawnhub';
+    const PAWN_URL = 'https://z0cl.eu/PawnHub/api.php?selections=prices';
+    // Pawn Hub's prices and stock move: too old, and they are not used at all.
+    const PAWN_MAX_MS = 30 * 60 * 1000;
     const VALUES_MS = 5 * 60 * 1000;
     const RETRY_MS = 60 * 1000;
-    const flip = Object.assign({ show: true, sell: 'bazaar', bazaar: 99, market: 100, fee: 5, minReturn: 5, minProfit: 0, items: {} }, readStored(FLIP_KEY));
+    const flip = Object.assign({ show: true, sell: 'bazaar', bazaar: 99, market: 100, fee: 5, minReturn: 5, minProfit: 0, pawn: false, tier: 'regular', items: {} }, readStored(FLIP_KEY));
     let flipsOn = false;
     let settingsOpen = false;
-    let values = readStored(VALUES_KEY) ?? { at: 0, byName: {} };
-    let nextTry = 0;
-    let valuesFailed = false;
+    const values = Object.assign({ at: 0, byName: {} }, readStored(VALUES_KEY), { key: VALUES_KEY, url: VALUES_URL, nextTry: 0, failed: false, read: readValues });
+    const pawn = Object.assign({ at: 0, byName: {} }, readStored(PAWN_KEY), { key: PAWN_KEY, url: PAWN_URL, nextTry: 0, failed: false, read: readPawn });
 
     function readStored(key){
         try {
@@ -311,38 +316,69 @@
         return values.at > 0;
     }
 
-    // One request for every item, and only while a bazaar is open and being looked at.
+    function isPrice(price){
+        return Number.isFinite(price) && price > 0;
+    }
+
+    function readValues(list, byName){
+        list.items.forEach(function(item){
+            if (typeof item.item_name === 'string' && isPrice(item.market_price)){
+                byName[item.item_name.toLowerCase()] = item.market_price;
+            }
+        });
+    }
+
+    function readPawn(list, byName){
+        Object.values(list.prices).forEach(function(item){
+            if (typeof item.name === 'string' && isPrice(item.regular_price) && isPrice(item.premium_price)){
+                // Only a plain "not overstocked" counts as wanted.
+                byName[item.name.toLowerCase()] = { regular: item.regular_price, premium: item.premium_price, over: item.overstock !== false };
+            }
+        });
+    }
+
     function refreshValues(){
+        if (flip.show && !document.hidden){
+            refresh(values);
+            if (flip.pawn){
+                refresh(pawn);
+            }
+        }
+    }
+
+    // One request for a whole list, and only while a bazaar is open and being looked at.
+    function refresh(source){
         const now = Date.now();
-        if (!flip.show || document.hidden || now < nextTry || now - values.at < VALUES_MS){
+        if (now < source.nextTry || now - source.at < VALUES_MS){
             return;
         }
-        nextTry = now + RETRY_MS;
+        source.nextTry = now + RETRY_MS;
         const done = function(text){
             const byName = {};
             try {
-                JSON.parse(text).items.forEach(function(item){
-                    if (typeof item.item_name === 'string' && Number.isFinite(item.market_price) && item.market_price > 0){
-                        byName[item.item_name.toLowerCase()] = item.market_price;
-                    }
-                });
+                source.read(JSON.parse(text), byName);
             } catch (error) {
                 // Not the list: handled as a failure below.
             }
-            valuesFailed = Object.keys(byName).length === 0;
-            if (!valuesFailed){
-                values = { at: Date.now(), byName: byName };
-                store(VALUES_KEY, values);
+            source.failed = Object.keys(byName).length === 0;
+            if (!source.failed){
+                source.at = Date.now();
+                source.byName = byName;
+                store(source.key, { at: source.at, byName: byName });
             }
             schedule();
         };
         const failed = function(){ done(''); };
         if (typeof GM_xmlhttpRequest === 'function'){
-            GM_xmlhttpRequest({ method: 'GET', url: VALUES_URL, timeout: 20000, anonymous: true, headers: { Accept: 'application/json' },
+            GM_xmlhttpRequest({ method: 'GET', url: source.url, timeout: 20000, anonymous: true, headers: { Accept: 'application/json' },
                 onload: function(response){ done(response.status === 200 ? response.responseText : ''); }, onerror: failed, ontimeout: failed });
         } else {
-            fetch(VALUES_URL, { credentials: 'omit' }).then(function(response){ return response.ok ? response.text() : ''; }).then(done, failed);
+            fetch(source.url, { credentials: 'omit' }).then(function(response){ return response.ok ? response.text() : ''; }).then(done, failed);
         }
+    }
+
+    function hasPawn(){
+        return flip.pawn && Date.now() - pawn.at < PAWN_MAX_MS;
     }
 
     // What one of these brings in when you sell it, after the item market's fee.
@@ -373,10 +409,21 @@
         return total < 0 ? 'Loss ' + signed(-total).slice(1) : 'Profit ' + signed(total);
     }
 
-    // Profit on one, or null when the price or the market value is not known.
+    // Profit on one and where it comes from, or null when it cannot be known. Pawn Hub buys at its own
+    // price, unless it has too many: then this is what your usual place brings in. A percentage you
+    // set for the item yourself comes before both.
     function profitOn(name, price){
-        const value = values.byName[name.toLowerCase()];
-        return flip.show && value != null && price > 0 ? resale(value, name) - price : null;
+        const key = name.toLowerCase();
+        if (!flip.show || !(price > 0)){
+            return null;
+        }
+        const offer = hasPawn() && flip.items[key] == null ? pawn.byName[key] : null;
+        if (offer != null && !offer.over){
+            return { each: offer[flip.tier] - price, pawn: true, over: false };
+        }
+        const value = values.byName[key];
+        const over = offer != null;
+        return value != null ? { each: resale(value, name) - price, pawn: false, over: over } : over ? { each: null, pawn: false, over: true } : null;
     }
 
     function flipGrade(profit, price){
@@ -415,6 +462,8 @@
             + '<span>You sell on</span><div role="group" aria-label="Where you sell"><button type="button" data-sell="bazaar">Bazaar</button><button type="button" data-sell="market">Item market</button></div>'
             + '<span>Your price</span><div><input id="fgb-percent" inputmode="decimal" autocomplete="off" aria-label="Your price, percent of market value"><label for="fgb-percent">% of market value</label></div>'
             + '<span data-fee>Fee</span><div data-fee><input id="fgb-fee" inputmode="decimal" autocomplete="off" aria-label="Item market fee, percent"><label for="fgb-fee">%</label><small>5 normally, 15 if you list anonymously</small></div>'
+            + '<span>Pawn Hub</span><div role="group" aria-label="Do you sell to Pawn Hub?"><small>Do you sell plushies and flowers to Pawn Hub?</small><button type="button" data-pawn="no">No</button><button type="button" data-pawn="yes">Yes</button></div>'
+            + '<span data-tier-row>Pawn Hub prices</span><div data-tier-row role="group" aria-label="Your Pawn Hub prices"><button type="button" data-tier="regular">Regular</button><button type="button" data-tier="premium">Premium</button><small data-pawn-status></small></div>'
             + '<span>Easy flip</span><div><label for="fgb-return">At least</label><input id="fgb-return" inputmode="decimal" autocomplete="off" aria-label="Smallest return, percent"><label for="fgb-return">% return and $</label><input id="fgb-profit" data-money inputmode="numeric" autocomplete="off" aria-label="Smallest profit on each item, dollars"><label for="fgb-profit">profit each</label></div>'
             + '<span>Item prices</span><div><input id="fgb-item" data-wide autocomplete="off" placeholder="Item name" aria-label="Item name" list="fgb-names"><datalist id="fgb-names"></datalist><input id="fgb-item-percent" inputmode="decimal" autocomplete="off" placeholder="99" aria-label="Your price for this item, percent of market value"><label for="fgb-item-percent">%</label><button type="button" data-set="add" data-solid>Add</button></div>'
             + '<span data-own></span><div data-own></div>'
@@ -465,6 +514,12 @@
             if (button.dataset.sell != null){
                 flip.sell = button.dataset.sell;
                 changed();
+            } else if (button.dataset.pawn != null){
+                flip.pawn = button.dataset.pawn === 'yes';
+                changed();
+            } else if (button.dataset.tier != null){
+                flip.tier = button.dataset.tier;
+                changed();
             } else if (button.dataset.set === 'show'){
                 flip.show = !flip.show;
                 flipsOn = flipsOn && flip.show;
@@ -477,6 +532,10 @@
             }
         });
         return box;
+    }
+
+    function titled(name){
+        return name.replace(/(^|\s)\S/g, function(letter){ return letter.toUpperCase(); });
     }
 
     // Fields being typed in are left alone.
@@ -504,12 +563,18 @@
         put('profit', flip.minProfit);
         box.querySelectorAll('[data-sell]').forEach(function(button){ button.setAttribute('aria-pressed', String(button.dataset.sell === flip.sell)); });
         box.querySelectorAll('[data-fee]').forEach(function(el){ el.hidden = flip.sell !== 'market'; });
+        box.querySelectorAll('[data-pawn]').forEach(function(button){ button.setAttribute('aria-pressed', String((button.dataset.pawn === 'yes') === flip.pawn)); });
+        box.querySelectorAll('[data-tier]').forEach(function(button){ button.setAttribute('aria-pressed', String(button.dataset.tier === flip.tier)); });
+        box.querySelectorAll('[data-tier-row]').forEach(function(el){ el.hidden = !flip.pawn; });
+        const full = Object.keys(pawn.byName).filter(function(name){ return pawn.byName[name].over; }).sort().map(titled);
+        say(box.querySelector('[data-pawn-status]'), !flip.show ? '' : hasPawn() ? 'Overstocked now: ' + (full.join(', ') || 'nothing')
+            : pawn.failed ? 'Could not reach Pawn Hub, trying again soon' : 'Getting prices from Pawn Hub');
         const show = box.querySelector('[data-set=show]');
         show.setAttribute('aria-pressed', String(flip.show));
         say(show, flip.show ? 'Shown' : 'Hidden');
         const minutes = Math.floor((Date.now() - values.at) / 60000);
         say(box.querySelector('[data-status]'), !flip.show ? 'Nothing is downloaded while this is hidden'
-            : valuesFailed && !hasValues() ? 'Could not reach TornW3B, trying again soon'
+            : values.failed && !hasValues() ? 'Could not reach TornW3B, trying again soon'
             : !hasValues() ? 'Getting market values from TornW3B'
             : 'Market values from TornW3B, ' + (minutes < 1 ? 'just updated' : 'updated ' + minutes + ' min ago'));
         const worth = Math.floor(10000 * flip[flip.sell] / 100);
@@ -525,7 +590,7 @@
                 button.dataset.solid = '';
                 button.dataset.remove = name;
                 button.title = 'Remove';
-                button.textContent = name.replace(/(^|\s)\S/g, function(letter){ return letter.toUpperCase(); }) + ' ' + flip.items[name] + '%  \u00d7';
+                button.textContent = titled(name) + ' ' + flip.items[name] + '%  \u00d7';
                 button.setAttribute('aria-label', 'Remove own price for ' + name);
                 return button;
             }));
@@ -536,7 +601,7 @@
             list.dataset.at = String(values.at);
             list.replaceChildren(...Object.keys(values.byName).map(function(name){
                 const option = document.createElement('option');
-                option.value = name.replace(/(^|\s)\S/g, function(letter){ return letter.toUpperCase(); });
+                option.value = titled(name);
                 return option;
             }));
         }
@@ -837,8 +902,8 @@
         }
         setMark(document.documentElement, 'data-fgb-pictures', picturesOn ? 'on' : 'off');
         refreshValues();
-        setMark(document.documentElement, 'data-fgb-profits', flip.show && hasValues() ? '1' : null);
-        setMark(document.documentElement, 'data-fgb-flips', flipsOn && flip.show && hasValues() ? '1' : null);
+        setMark(document.documentElement, 'data-fgb-profits', flip.show && (hasValues() || hasPawn()) ? '1' : null);
+        setMark(document.documentElement, 'data-fgb-flips', flipsOn && flip.show && (hasValues() || hasPawn()) ? '1' : null);
         groups.forEach(function(group){
             setMark(group, 'data-fgb-group', '1');
             if (group.style.getPropertyValue('--fgb-h') !== height + 'px'){
@@ -1085,14 +1150,18 @@
             let profit = name != null ? profitOn(shopLabel(name), cost) : null;
             if (step.locked){
                 // Not for sale to you, so there is no profit to show.
-                profitText = flip.show && hasValues() ? '\u2013' : null;
+                profitText = flip.show && (hasValues() || hasPawn()) ? '\u2013' : null;
                 grade = 'loss';
-            } else if (profit != null){
+            } else if (profit != null && profit.over && step.name === 'idle'){
+                // Pawn Hub is not taking these now, so never an easy flip.
+                profitText = 'Overstock';
+                grade = 'loss';
+            } else if (profit != null && profit.each != null){
                 // One on the list, all of them once you have chosen how many.
                 let count = amountIn(step.input ?? { value: '1' });
-                profitText = step.name === 'buy' ? outcome(profit * count) : signed(profit);
-                grade = flipGrade(profit, cost);
-            } else if (step.name === 'idle' && flip.show && hasValues()){
+                profitText = step.name === 'buy' ? outcome(profit.each * count) + (profit.pawn ? ' at Pawn Hub' : '') : (profit.pawn ? 'PH ' : '') + signed(profit.each);
+                grade = flipGrade(profit.each, cost);
+            } else if (step.name === 'idle' && flip.show && (hasValues() || hasPawn())){
                 profitText = '\u2013';
                 // Open to you at $1: worth having even when nobody knows its value.
                 grade = cost === 1 ? 'yes' : 'loss';
@@ -1196,10 +1265,9 @@
             // Torn may swap the whole row, so fall back on the last purchase if its name is in the question.
             let buying = bought ?? (lastPurchase != null && msg.includes(lastPurchase.name) ? lastPurchase : null);
             if (step.name === 'confirm' && buying != null && msg !== ''){
-                let each = profitOn(buying.name, buying.price);
-                if (each != null && amountIn(buying.input) > 0){
-                    let total = each * amountIn(buying.input);
-                    msg += ' ' + outcome(total);
+                let deal = profitOn(buying.name, buying.price);
+                if (deal?.each != null && amountIn(buying.input) > 0){
+                    msg += ' ' + outcome(deal.each * amountIn(buying.input)) + (deal.pawn ? ' at Pawn Hub' : '');
                 }
             }
             thumbName = bought?.name ?? Array.from(pictures.keys()).filter(function(name){ return msg.includes(name); })
