@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.2.0
+// @version      1.2.1
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Every click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -80,6 +80,9 @@
 [data-fgb-item=confirm]{background:var(--fgb-pay-row)!important}
 [data-fgb-item] [data-fgb=flat]{display:contents!important}
 [data-fgb-item] [data-fgb=hide]{display:none!important}
+/* Nothing Torn paints behind or between the pieces may show up as a box on the row */
+[data-fgb-item] [data-fgb=flat]::before,[data-fgb-item] [data-fgb=flat]:not([data-fgb-spot])::after,[data-fgb-item]:not([data-fgb-msg]):not([data-fgb-item=other]):not([data-fgb-item=wait])::before,[data-fgb-item]:not([data-fgb-thumb]):not([data-fgb-item=other]):not([data-fgb-item=wait])::after{content:none!important}
+[data-fgb-item=idle] [data-fgb=leaf]:not([class*=controlPanelButton]),[data-fgb-item] [data-fgb-part=stats],[data-fgb-item] [data-fgb-part=name],[data-fgb-item] [data-fgb-part=price],[data-fgb-item] [data-fgb-part=amount]{background:none!important;border:0!important;box-shadow:none!important}
 [data-fgb-item] [data-fgb=leaf],[data-fgb-item] [data-fgb-part]{position:static!important;float:none!important;transform:none!important;box-sizing:border-box!important;width:auto!important;min-width:0!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;white-space:nowrap!important;line-height:16px!important;font-family:inherit!important;flex:0 0 auto!important;order:5;opacity:1!important}
 [data-fgb-item]:not([data-fgb-item=confirm]) [data-fgb-part],[data-fgb-item] [data-fgb=leaf]{visibility:visible!important;pointer-events:auto!important}
 [data-fgb-item] [data-fgb-part=pic]{order:0;width:44px!important;height:calc(var(--fgb-h) - 5px)!important;object-fit:contain}
@@ -527,6 +530,7 @@
     // what each open purchase is for.
     const pictures = new Map();
     const purchases = new WeakMap();
+    const backdrops = new WeakSet();
 
     function setThumb(item, name){
         const src = pictures.get(name);
@@ -694,6 +698,12 @@
                 Array.from(el.children).forEach(flatten);
                 return;
             }
+            // On a normal row, a link or button with no words is Torn's too, unless it is the info button.
+            if (step.name === 'idle' && !holdsPart && shopLabel(el) === '' && el.matches('button,a,[role=button]')
+                && !el.matches('[class*=controlPanelButton]') && el.querySelector('[class*=controlPanelButton]') == null){
+                mark(el, 'data-fgb', 'hide');
+                return;
+            }
             // Empty pieces are Torn's backdrops (a black box on the live page), except for small icons
             // that belong to a number or a weapon bonus.
             if (!holdsPart && shopLabel(el) === '' && el.closest('button,a,input,[role=button]') == null
@@ -702,6 +712,14 @@
                     return other != null && /^[\d.,]+$/.test(shopLabel(other));
                 });
                 let inBonus = el.closest('[class*=onus]');
+                // Remembered, because a hidden piece no longer has a size to measure.
+                if (el.matches('img,canvas') || el.offsetWidth > 24){
+                    backdrops.add(el);
+                }
+                if (backdrops.has(el)){
+                    mark(el, 'data-fgb', 'hide');
+                    return;
+                }
                 let isIcon = el.children.length === 0 || el.matches('svg');
                 if (isIcon && (besideNumber || (inBonus != null && item.contains(inBonus)))){
                     mark(el, 'data-fgb', 'icon');

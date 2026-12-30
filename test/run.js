@@ -40,6 +40,10 @@ for(const q of ['&n=1','&n=2','&cols=1','&n=4']){const p=await go(q);console.log
  // rows Torn draws inside an animation frame must be laid out before that frame is painted
  console.log('flash',await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>{for(const k in kept)delete kept[k];set(null,null);Promise.resolve().then(()=>Promise.resolve()).then(()=>r([...document.querySelectorAll('.item___G')].filter(e=>!e.dataset.fgbItem).length))}))));
 }
+// the black box, in every place Torn might keep it
+{const p=await go('&n=30');console.log('boxes',JSON.stringify(await p.evaluate(async()=>{const out={};const ways={inLink:'<a href="#"><canvas class="bx" width="100" height="50"></canvas></a>',inButton:'<button class="bx" style="width:100px;height:50px;background:#000"></button>',inBonus:'<div class="bonuses___b"><canvas class="bx" width="100" height="50"></canvas></div>',inBonusDiv:'<div class="bonuses___b"><i class="bx" style="display:block;width:100px;height:50px;background:#000"></i></div>',plain:'<div class="bx" style="width:100px;height:50px;background:#000"></div>'};
+ for(const k in ways){const bar=document.querySelectorAll('.imgBar___D')[14];bar.insertAdjacentHTML('beforeend',ways[k]);for(let i=0;i<3;i++){await new Promise(r=>setTimeout(r,30));bar.classList.toggle('z')}const b=bar.querySelector('.bx');out[k]=b.offsetWidth;(b.closest('a,.bonuses___b:not(:has(span))')||b).remove()}
+ const st=document.querySelectorAll('.imgBar___D')[14];out.weaponIcons=[...st.querySelectorAll('.dmg___i')].map(e=>e.offsetWidth);out.eye=st.querySelector('.controlPanelButton___R').offsetWidth;return out})))}
 // sorting and searching through Torn's own bar
 {const p=await go('');const st=()=>p.evaluate(()=>({first:document.querySelector('.item___G .name___B')?.textContent,on:document.querySelector('.fgb-shop-sort [aria-pressed=true]')?.getAttribute('aria-label'),presses,torn:document.querySelector('.bar___T').offsetHeight,rows:document.querySelectorAll('.item___G').length,search:document.querySelector('.fgb-shop-search input').value,focus:document.activeElement.tagName}));
  console.log('sort',JSON.stringify(await st()));
