@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.2.2
+// @version      1.2.3
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Every click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -39,8 +39,8 @@
         document.head.appendChild(style);
     };
     addStyle(`
-:root{--fgb-page:#141415;--fgb-card:#19191b;--fgb-raised:#232325;--fgb-press:#2e2e31;--fgb-line:rgba(237,237,237,.08);--fgb-text:#ededed;--fgb-second:#a1a1a6;--fgb-muted:#8c8c92;--fgb-focus:#4cc38a;--fgb-go:#237a52;--fgb-go-hover:#1c6644;--fgb-pay:#a35f00;--fgb-pay-hover:#854d00;--fgb-pay-row:#2b2419;--fgb-done:#8fd16a;--fgb-font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-:root[data-fgb-light]{--fgb-page:#f4f4f5;--fgb-card:#fff;--fgb-raised:#ececee;--fgb-press:#dededf;--fgb-line:rgba(23,23,23,.1);--fgb-text:#171717;--fgb-second:#525252;--fgb-muted:#6b6b6b;--fgb-focus:#1c6644;--fgb-pay-row:#fbf0dd;--fgb-done:#2c6b16}
+:root{--fgb-page:#141415;--fgb-card:#19191b;--fgb-raised:#232325;--fgb-press:#3a3a3f;--fgb-hover:#303036;--fgb-line:rgba(237,237,237,.08);--fgb-text:#ededed;--fgb-second:#a1a1a6;--fgb-muted:#8c8c92;--fgb-focus:#4cc38a;--fgb-go:#237a52;--fgb-go-hover:#1c6644;--fgb-pay:#a35f00;--fgb-pay-hover:#854d00;--fgb-pay-row:#2b2419;--fgb-done:#8fd16a;--fgb-font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root[data-fgb-light]{--fgb-page:#f4f4f5;--fgb-card:#fff;--fgb-raised:#ececee;--fgb-press:#d2d2d5;--fgb-hover:#dfe0e4;--fgb-line:rgba(23,23,23,.1);--fgb-text:#171717;--fgb-second:#525252;--fgb-muted:#6b6b6b;--fgb-focus:#1c6644;--fgb-pay-row:#fbf0dd;--fgb-done:#2c6b16}
 
 /* Toolbar: sort, search and the two view switches on one line */
 .fgb-shop-bar{display:flex;align-items:center;gap:8px;box-sizing:border-box;padding:8px;border-radius:12px 12px 0 0;background:var(--fgb-card);color:var(--fgb-text);font:500 12px/16px var(--fgb-font)}
@@ -87,6 +87,10 @@
 [data-fgb-item]:not([data-fgb-item=confirm]) [data-fgb-part],[data-fgb-item] [data-fgb=leaf]{visibility:visible!important;pointer-events:auto!important}
 [data-fgb-item] [data-fgb-part=pic]{order:0;width:44px!important;height:calc(var(--fgb-h) - 5px)!important;object-fit:contain}
 [data-fgb-item=idle] [data-fgb=leaf]:not([class*=controlPanelButton]){order:2}
+/* Torn enlarges the picture and drops its frame, but only over the picture, the info button and Buy.
+   Here the whole row lights up instead, so the picture looks the same throughout. */
+[data-fgb-item] [data-fgb-part=pic]{border:0!important;outline:0!important;box-shadow:none!important;filter:none!important;transition:none!important}
+[data-fgb-item=idle] [data-fgb=leaf][class*=controlPanelButton] *{opacity:1!important}
 [data-fgb-pictures=off] [data-fgb-part=pic]{display:none!important}
 [data-fgb-item] [data-fgb-part=name]{order:1;flex:1 1 0!important;overflow:hidden!important;text-overflow:ellipsis;text-align:left!important;color:var(--fgb-text)!important;font-size:13px!important;font-weight:500!important}
 [data-fgb-item] [data-fgb-part=stats]{order:2;display:flex!important;align-items:center;gap:10px;color:var(--fgb-second)!important;font-size:12px!important;font-variant-numeric:tabular-nums}
@@ -129,7 +133,7 @@
 /* Hover only where there is a mouse, or it sticks after a tap */
 @media (hover:hover){
 .fgb-shop-bar button:hover{background:var(--fgb-raised);color:var(--fgb-text)}
-[data-fgb-item=idle]:hover{background:var(--fgb-raised)!important}
+[data-fgb-item=idle]:hover{background:var(--fgb-hover)!important}
 [data-fgb-item=idle]:hover [data-fgb-part=act]:not(:active),[data-fgb-item=idle]:hover [data-fgb-spot]::after{background-color:var(--fgb-go)!important;color:#fff!important}
 [data-fgb-item] [data-fgb-part=act]:hover:not(:active),[data-fgb-item=buy] [data-fgb-part=act]:hover{background-color:var(--fgb-go-hover)!important}
 [data-fgb-item=confirm] [data-fgb-part=act]:hover:not(:active){background-color:var(--fgb-pay-hover)!important}
@@ -464,8 +468,9 @@
         const groups = isBrowsing() ? Array.from(document.querySelectorAll('[class*=row___] [class*=rowItems___]')) : [];
         const columns = Math.max(0, ...groups.map(function(group){ return group.children.length; }));
         // The smallest group: one with an item's info open underneath is taller than the rest.
-        const rowHeight = Math.min(...groups.map(function(group){ return group.closest('[class*=row___]').clientHeight; }).filter(Boolean));
-        // Not rounded to whole pixels: that left a gap after every third item.
+        const rowHeight = Math.min(...groups.map(function(group){ return group.closest('[class*=row___]').offsetHeight; }).filter(Boolean));
+        // Not rounded to whole pixels, and with the group's own border covered: either left a strip after
+        // every third item where no row lit up.
         const height = Math.min(Math.floor(rowHeight / columns * 100) / 100, groups.length > 1 ? Infinity : SHOP_MAX_ROW_PX);
         // A search that finds nothing must not take the search box away.
         const oldBar = document.querySelector('.fgb-shop-bar');

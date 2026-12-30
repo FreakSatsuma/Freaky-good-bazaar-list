@@ -10,7 +10,7 @@ A Tampermonkey / Violentmonkey userscript for [Torn](https://www.torn.com) that 
 
 Every click is yours. The script never buys for you, sends no requests and needs no API key. Pressing a sort button or typing in the search box is passed on to Torn's own, once for each press.
 
-**Status:** 1.0.0 was used on live Torn, and buying worked. 1.2.0's toolbar and list have been seen working there too. 1.2.2 removes the black boxes and the jumping weapon rows; that fix and the phone layout have only been tested on the mock page so far. Try it on a cheap item first.
+**Status:** 1.0.0 was used on live Torn, and buying worked. 1.2.0's toolbar and list have been seen working there too. So have 1.2.2's fixes for the black boxes and jumping weapon rows. 1.2.3's hover highlight and the phone layout have only been tested on the mock page so far. Try it on a cheap item first.
 
 ## Install
 
