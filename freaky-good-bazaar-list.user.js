@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.6.4
+// @version      1.6.5
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -457,11 +457,15 @@
     }
 
     // True when Torn could bring more of the flips up: it draws only part of a long bazaar, and in any
-    // order but Delta the rest can be anywhere below.
+    // order but Delta the rest can be anywhere below. False when Torn does not say how the list is sorted.
     function canSortFlips(){
-        const now = document.querySelector('.fgb-shop-sort [aria-pressed=true]');
-        return tornBar != null && tornBar.sorts.some(function(sort){ return sort.word === 'Delta'; })
-            && (now == null || now.dataset.word !== 'Delta' || now.dataset.way === 'descending');
+        const now = sortedBy();
+        return now != null && tornBar != null && tornBar.sorts.some(function(sort){ return sort.word === 'Delta'; })
+            && (now.dataset.word !== 'Delta' || now.dataset.way === 'descending');
+    }
+
+    function sortedBy(){
+        return document.querySelector('.fgb-shop-sort [aria-pressed=true]');
     }
 
     // Off: turns on and sorts. Left on from the last bazaar: sorts this one. Sorted: turns off. Never
@@ -475,7 +479,7 @@
             updateSettings();
         }
         store(FLIP_KEY, flip);
-        if (flipsOn && sort){
+        if (flipsOn && (sort || sortedBy() == null)){
             pressSort('Delta');
         }
         layoutShop();
@@ -509,7 +513,9 @@
             + '<span>Example</span><div><span>Worth $10,000, bought for $5,000: <strong data-example></strong></span></div>';
         const field = function(id){ return box.querySelector('#fgb-' + id); };
         const number = function(input, low, high){
-            const value = parseFloat(input.value.replace(/[,$%\s]/g, ''));
+            // "99,5" is 99.5 in much of the world. Dollars are whole, so there a comma only groups digits.
+            const grouping = input.dataset.money != null ? /,/g : /,(?=\d{3}(?!\d))/g;
+            const value = parseFloat(input.value.replace(/[$%\s]/g, '').replace(grouping, '').replace(',', '.'));
             const good = Number.isFinite(value) && value >= low && value <= high;
             input.setAttribute('aria-invalid', String(!good));
             return good ? value : null;
@@ -1312,8 +1318,8 @@
                 // One on the list, all of them once you have chosen how many.
                 let count = amountIn(step.input ?? { value: '1' });
                 profitText = step.name === 'buy' ? outcome(profit.each * count) + (profit.pawn ? ' at Pawn Hub' : '') : (profit.pawn ? 'PH ' : '') + signed(profit.each);
-                // Pawn Hub is a sure sale, so any profit there is an easy flip, whatever the minimums say.
-                grade = profit.pawn && profit.each > 0 ? 'yes' : flipGrade(profit.each, cost);
+                // Pawn Hub is a sure sale and an open $1 listing a bargain: any profit is an easy flip, whatever the minimums say.
+                grade = (profit.pawn || isOpen) && profit.each > 0 ? 'yes' : flipGrade(profit.each, cost);
             } else if (step.name === 'idle' && flip.show && (hasValues() || hasPawn())){
                 profitText = '\u2013';
                 // Open to you at $1: worth having even when nobody knows its value.
@@ -1515,6 +1521,14 @@
             schedule();
         }
     }, true);
+    // Settings changed in another tab: take them over, or the next change here would save the old ones back.
+    window.addEventListener('storage', function(event){
+        if (event.key === FLIP_KEY){
+            Object.assign(flip, readStored(FLIP_KEY));
+            flipsOn = flip.flips && flip.show;
+            schedule();
+        }
+    });
     window.addEventListener('hashchange', schedule);
     window.addEventListener('resize', function(){ showTornBar(); tornBar = null; schedule(); });
     schedule();

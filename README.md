@@ -16,7 +16,7 @@ A Tampermonkey / Violentmonkey userscript for [Torn](https://www.torn.com) that 
 
 Every click is yours. The script never buys for you, sends Torn no requests of its own and needs no API key. Pressing a sort button or typing in the search box is passed on to Torn's own, once for each press.
 
-**Status:** 1.0.0 was used on live Torn, and buying worked. 1.2.0's toolbar and list have been seen working there too. So have 1.2.2's fixes for the black boxes and jumping weapon rows. 1.2.3's hover highlight, 1.3's profit, settings and $1 handling, 1.4.0's shake, 1.5's Pawn Hub prices, 1.6.4's Sort flips button, and the phone layout have only been tested on the mock page so far. Try it on a cheap item first.
+**Status:** 1.0.0 was used on live Torn, and buying worked. 1.2.0's toolbar and list have been seen working there too. So have 1.2.2's fixes for the black boxes and jumping weapon rows. 1.2.3's hover highlight, 1.3's profit, settings and $1 handling, 1.4.0's shake, 1.5's Pawn Hub prices, 1.6.4's Sort flips button, and the phone layout have only been tested on the mock page so far. 1.6.5's fixes have not been run in a browser yet. Try it on a cheap item first.
 
 ## What it downloads
 
