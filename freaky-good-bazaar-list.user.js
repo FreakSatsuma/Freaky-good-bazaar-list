@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.6.0
+// @version      1.6.1
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -755,7 +755,7 @@
         flips.type = 'button';
         flips.className = 'fgb-shop-flips';
         flips.textContent = 'Easy flips';
-        flips.title = 'Biggest discounts first, with everything that is not an easy flip dimmed';
+        flips.title = 'Best returns first, with everything that is not an easy flip dimmed';
         flips.addEventListener('click', toggleFlips);
         bar.append(flips, sort, search, views);
         return bar;
@@ -865,6 +865,7 @@
             setMark(el, 'data-fgb-title', null);
         });
         document.querySelectorAll('[data-fgb-item]').forEach(clearShopItem);
+        document.querySelectorAll('[data-fgb-moved]').forEach(function(item){ moveRow(item, null); });
         document.querySelectorAll('[data-fgb-group]').forEach(function(group){
             group.removeAttribute('data-fgb-group');
             group.style.removeProperty('--fgb-h');
@@ -917,24 +918,41 @@
             }
             Array.from(group.children).forEach(layoutShopItem);
         });
-        sinkLocked(groups, rowHeight, height);
+        orderRows(groups, rowHeight, height);
     }
 
-    // Torn's Delta sort puts every $1 listing first. With Easy flips on, the locked ones trade places
-    // with the rows below them. Only rows Torn has already drawn can move: it draws a few screens' worth.
-    function sinkLocked(groups, rowHeight, height){
+    // With Easy flips on: easy flips first, best return at the top, then the rest as Torn has it, then
+    // $1 listings locked to you. Only rows Torn has already drawn can move, and only while the top of
+    // the list is among them: further down, rows moved up would end up above the screen, out of sight.
+    const FLIP = 0;
+    const PLAIN = 1;
+    const SUNK = 2;
+    const ranks = new WeakMap();
+    let ranksByPlace = new Map();
+
+    function orderRows(groups, rowHeight, height){
         const slots = [];
-        const even = groups.every(function(group){ return Math.abs(group.closest('[class*=row___]').offsetHeight - rowHeight) <= 1; });
-        if (document.documentElement.hasAttribute('data-fgb-flips') && even){
-            groups.forEach(function(group){
-                const top = group.closest('[class*=row___]').offsetTop;
-                Array.from(group.children).forEach(function(item, index){ slots.push({ item: item, top: top + index * height }); });
+        const rows = groups.map(function(group){ return group.closest('[class*=row___]'); });
+        const list = groups[0].closest('[class*=itemsContainner]');
+        const top = Math.min(...rows.map(function(row){ return row.getBoundingClientRect().top; }));
+        const even = rows.every(function(row){ return Math.abs(row.offsetHeight - rowHeight) <= 1; });
+        if (document.documentElement.hasAttribute('data-fgb-flips') && even && top - list.getBoundingClientRect().top < rowHeight){
+            groups.forEach(function(group, at){
+                Array.from(group.children).forEach(function(item, index){ slots.push({ item: item, top: rows[at].offsetTop + index * height }); });
             });
             slots.sort(function(a, b){ return a.top - b.top; });
         }
-        const isSunk = function(slot){ return slot.item.hasAttribute('data-fgb-locked'); };
+        const seen = new Map();
+        slots.forEach(function(slot){
+            // A row being bought keeps the rank it had, so it stays under the mouse until it is done.
+            slot.rank = ranks.get(slot.item) ?? ranksByPlace.get(Math.round(slot.top)) ?? { tier: PLAIN, gain: 0 };
+            seen.set(Math.round(slot.top), slot.rank);
+        });
+        ranksByPlace = seen;
         const wanted = new Map();
-        slots.filter(function(slot){ return !isSunk(slot); }).concat(slots.filter(isSunk)).forEach(function(slot, index){
+        slots.slice().sort(function(a, b){
+            return a.rank.tier - b.rank.tier || (a.rank.tier === FLIP && a.rank.gain !== b.rank.gain ? b.rank.gain - a.rank.gain : a.top - b.top);
+        }).forEach(function(slot, index){
             const by = Math.round((slots[index].top - slot.top) * 100) / 100;
             if (by !== 0){
                 wanted.set(slot.item, by + 'px');
@@ -1042,7 +1060,7 @@
 
     function clearShopItem(item){
         markOpen(item, false);
-        moveRow(item, null);
+        ranks.delete(item);
         clearThumb(item);
         setMark(item, 'data-fgb-locked', null);
         setMark(item, 'data-fgb-profit', null);
@@ -1165,6 +1183,7 @@
         let profitText = null;
         let grade = null;
         let isOpen = false;
+        let gain = 0;
         part(step.act, 'act');
         mark(step.act, 'data-fgb-label', step.label);
         part(step.no, 'no');
@@ -1219,6 +1238,7 @@
             let cost = price != null ? priceIn(price) : NaN;
             let profit = name != null ? profitOn(shopLabel(name), cost) : null;
             isOpen = step.name === 'idle' && cost === 1 && !step.locked;
+            gain = profit?.each != null ? profit.each / cost : cost === 1 ? Infinity : 0;
             if (step.locked){
                 // Not for sale to you, so there is no profit to show.
                 profitText = flip.show && (hasValues() || hasPawn()) ? '\u2013' : null;
@@ -1393,6 +1413,11 @@
             clearThumb(item);
         }
         markOpen(item, isOpen);
+        if (step.name === 'idle'){
+            ranks.set(item, { tier: step.locked ? SUNK : grade === 'yes' ? FLIP : PLAIN, gain: gain });
+        } else {
+            ranks.delete(item);
+        }
         setMark(item, 'data-fgb-locked', step.locked ? '1' : null);
         setMark(item, 'data-fgb-profit', profitText);
         setMark(item, 'data-fgb-flip', grade);

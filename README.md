@@ -6,9 +6,9 @@ A Tampermonkey / Violentmonkey userscript for [Torn](https://www.torn.com) that 
 - **One toolbar**: sorting, search and the view switches share one line above the list, in place of Torn's own bar. Press a sort again to reverse it, if Torn does.
 - **Pictures on or off**: the picture button hides or shows them. **List view** off brings back Torn's own layout and sort bar.
 - **Profit on every item**: what you would make reselling it, using market values from [TornW3B](https://weav3r.dev/). It adds up with the quantity you are buying, and shows again on the Yes row.
-- **Easy flips**: one press sorts by Torn's Delta, biggest discount first, and dims everything that is not worth flipping.
+- **Easy flips**: one press sorts by Torn's Delta, moves the easy flips to the top with the best return first, and dims everything else. Torn draws only part of a long bazaar at a time, so only flips it has drawn can move up; scroll down to see the rest in Torn's order.
 - **Pawn Hub**: if you sell plushies and flowers to [Pawn Hub](https://z0cl.eu/PawnHub/index.php), say so in the settings and choose regular or premium. Profit on those items then uses its prices, marked PH. Any profit there counts as an easy flip, whatever your minimums are. Items it has too many of say Overstock and never count as easy flips.
-- **$1 listings**: Torn opens each one to a few players picked at random. Ones that are not open to you say Locked and cannot be pressed; ones that are get a green outline, shake once when they come into view, and count as easy flips. With Easy flips on, locked ones move below the rest, as far as Torn has drawn the list.
+- **$1 listings**: Torn opens each one to a few players picked at random. Ones that are not open to you say Locked and cannot be pressed; ones that are get a green outline, shake once when they come into view, and count as easy flips. With Easy flips on, locked ones move below the rest in the same way.
 - **Not enough money**: the row shakes once with a red outline instead of showing Torn's message.
 - **Settings**: where you sell (bazaar or item market), your price as a percentage of market value, the item market fee, what counts as an easy flip, and your own percentage for particular items.
 - **Phones and Torn PDA**: each item takes two lines, with buttons sized for a thumb. Follows Torn's light and dark modes.
