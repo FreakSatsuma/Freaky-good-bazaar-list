@@ -41,6 +41,12 @@ hidden   none false
 hover: spots 442 wrong 0 looks ["0px,44,1"]
 idle mutations 0
 item market 100% less 5% +$247 yes "+$247"
+kept: Torn storage full, as in PDA | 88 pictures false flips true | says storage is full
+kept: Torn storage wiped | 88 pictures false flips true
+kept: an older page changes something else | 88 flips true
+kept: full, with a script manager in a new tab | 88 pictures false flips true
+kept: plain | 88 pictures false flips true
+kept: two copies | 88 pictures false flips true
 light true
 list off, Torn bar height 33
 live {"box":false,"price":[768,768],"stock":[1076,1076],"stockLine":[16,16],"maxGap":"0.03","title":0}
@@ -83,6 +89,7 @@ phone 360 1 {"marked":true,"side":false,"overlaps":[],"act":[274,76,79]}
 phone 390 1 {"marked":true,"side":false,"overlaps":[],"act":[304,76,79]}
 phone 390 2 {"marked":true,"side":false,"overlaps":[],"act":[304,76,39]}
 phone 390 3 {"marked":false,"side":true,"overlaps":[]}
+phone scroll steps 60 jumps 2 gaps 0
 pressed once true sorts pressed 1 moved true Easy flips
 pressed twice false sorts pressed 1 moved false Easy flips
 profit bazaar 99% +$269 yes "+$269" | +$440 yes "+$440" | −$4 loss "−$4" | no value: – loss "–"

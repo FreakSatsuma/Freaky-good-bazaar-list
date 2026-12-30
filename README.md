@@ -20,7 +20,7 @@ Every click is yours. The script never buys for you, sends Torn no requests of i
 
 ## What it downloads
 
-To work out profit, the script downloads TornW3B's public list of market values (`https://weav3r.dev/api/marketplace`) while a bazaar is open, at most once every five minutes. If you say you sell to Pawn Hub, it downloads Pawn Hub's public price list (`https://z0cl.eu/PawnHub/api.php?selections=prices`) the same way. It sends no key and nothing about you or the bazaar. Set **Profit** to Hidden in the settings to stop both. Your settings and the downloaded lists are kept only in your browser.
+To work out profit, the script downloads TornW3B's public list of market values (`https://weav3r.dev/api/marketplace`) while a bazaar is open, at most once every five minutes. If you say you sell to Pawn Hub, it downloads Pawn Hub's public price list (`https://z0cl.eu/PawnHub/api.php?selections=prices`) the same way. It sends no key and nothing about you or the bazaar. Set **Profit** to Hidden in the settings to stop both. Your settings and the downloaded lists are kept only in your browser. Settings are saved in the script manager's storage, Torn's site storage and the tab, because Torn's is shared with every other script and can be full.
 
 Profit is an estimate: it assumes the item sells at your percentage of today's market value. Weapons and armor with bonuses or unusual stats can be worth far more than their market value.
 
@@ -35,6 +35,7 @@ Create a new script in Tampermonkey, paste in all of `freaky-good-bazaar-list.us
 - Torn sets the discount right against the price with no space ("$7,500" then "9%"). Read prices with `priceIn`, never from the row's joined text.
 - Torn slides each row into place with a transform. So a row's `offsetTop` is always 0 (measure with `getBoundingClientRect`), and each row is its own layer: its empty box covers anything moved down into it.
 - On phones and in Torn PDA every row has its amount box and Buy out all the time, and sorting is a Sort by menu. A row like that is a plain row; a purchase under way always has something to close it.
+- Change settings only through `change()`: it starts from the newest saved copy, so a page left open cannot save old settings over new ones.
 - Test: `node test/run.js` (needs Playwright). It says PASS, or FAIL with what changed; `--update` saves the new results as correct. It runs the script on `test/bazaar-mock.html` and saves screenshots in `test/`.
 
 ## Credits

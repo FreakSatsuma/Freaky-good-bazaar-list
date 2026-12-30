@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.7.1
+// @version      1.7.2
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -11,6 +11,8 @@
 // @run-at       document-idle
 // @grant        GM_addStyle
 // @grant        GM_xmlhttpRequest
+// @grant        GM_getValue
+// @grant        GM_setValue
 // @connect      weav3r.dev
 // @connect      z0cl.eu
 // ==/UserScript==
@@ -34,11 +36,11 @@
 (function() {
     'use strict';
 
-    // Both are on until turned off.
-    const LIST_KEY = 'freaky-good-bazaar-list-view';
-    const PICTURES_KEY = 'freaky-good-bazaar-list-pictures';
-    let listOn = readSetting(LIST_KEY);
-    let picturesOn = readSetting(PICTURES_KEY);
+    // Two copies on one page, such as one pasted in and one from Greasy Fork, would undo each other's changes.
+    if (document.documentElement.hasAttribute('data-fgb-running')){
+        return;
+    }
+    document.documentElement.setAttribute('data-fgb-running', '1');
 
     // Torn PDA has no GM_addStyle, so fall back to a <style>.
     const addStyle = (typeof GM_addStyle === 'function') ? GM_addStyle : function(css){
@@ -284,15 +286,6 @@
 @media (prefers-reduced-motion:reduce){[data-fgb-item][data-fgb-shake]{animation:fgb-short .9s ease-out}[data-fgb-item=idle][data-fgb-cheer]{animation:none}.fgb-shop-bar button{transition:none}}
 `);
 
-    function readSetting(key){
-        try {
-            return localStorage.getItem(key) !== '0';
-        } catch (error) {
-            return true;
-        }
-    }
-
-
     // Your own Add Items and Manage tabs are left alone.
     function isBrowsing(){
         return !/#\/(add|manage)(\/|\?|$)/i.test(window.location.hash);
@@ -308,6 +301,9 @@
 
     // ---- Resale profit. Market values are TornW3B's; the sums are ours.
     const FLIP_KEY = 'freaky-good-bazaar-list-flip';
+    // Before 1.7.2 these two were kept apart from the other settings.
+    const LIST_KEY = 'freaky-good-bazaar-list-view';
+    const PICTURES_KEY = 'freaky-good-bazaar-list-pictures';
     const VALUES_KEY = 'freaky-good-bazaar-list-values';
     const VALUES_URL = 'https://weav3r.dev/api/marketplace';
     const PAWN_KEY = 'freaky-good-bazaar-list-pawnhub';
@@ -316,27 +312,98 @@
     const PAWN_MAX_MS = 30 * 60 * 1000;
     const VALUES_MS = 5 * 60 * 1000;
     const RETRY_MS = 60 * 1000;
-    const flip = Object.assign({ show: true, sell: 'bazaar', bazaar: 99, market: 100, fee: 5, minReturn: 5, minProfit: 0, pawn: false, tier: 'regular', flips: false, items: {} }, readStored(FLIP_KEY));
+    const flip = { at: 0, list: readLocal(LIST_KEY) !== 0, pictures: readLocal(PICTURES_KEY) !== 0, show: true, sell: 'bazaar', bazaar: 99, market: 100, fee: 5, minReturn: 5, minProfit: 0, pawn: false, tier: 'regular', flips: false, items: {} };
+    pullSettings();
+    // The lists used to be kept here, where they took up room other scripts need too.
+    dropLocal([VALUES_KEY, PAWN_KEY]);
     // Stays as you left it on every bazaar. Opening a page never presses Torn's sort: only you do that.
     let settingsOpen = false;
-    const values = Object.assign({ at: 0, byName: {} }, readStored(VALUES_KEY), { key: VALUES_KEY, url: VALUES_URL, nextTry: 0, failed: false, read: readValues });
-    const pawn = Object.assign({ at: 0, byName: {} }, readStored(PAWN_KEY), { key: PAWN_KEY, url: PAWN_URL, nextTry: 0, failed: false, read: readPawn });
+    const values = Object.assign({ at: 0, byName: {} }, readList(VALUES_KEY), { key: VALUES_KEY, url: VALUES_URL, nextTry: 0, failed: false, read: readValues });
+    const pawn = Object.assign({ at: 0, byName: {} }, readList(PAWN_KEY), { key: PAWN_KEY, url: PAWN_URL, nextTry: 0, failed: false, read: readPawn });
 
-    function readStored(key){
+    function parsed(text){
         try {
-            const stored = JSON.parse(localStorage.getItem(key));
-            return stored != null && typeof stored === 'object' ? stored : null;
+            return JSON.parse(text);
         } catch (error) {
             return null;
         }
     }
 
-    function store(key, value){
+    function readLocal(key){
         try {
-            localStorage.setItem(key, JSON.stringify(value));
+            return parsed(localStorage.getItem(key));
         } catch (error) {
-            // Blocked or full storage: it still holds until the page reloads.
+            return null;
         }
+    }
+
+    function dropLocal(keys){
+        try {
+            keys.forEach(function(key){ localStorage.removeItem(key); });
+        } catch (error) {
+            // Blocked storage: nothing is in it.
+        }
+    }
+
+    function readTab(key){
+        try {
+            return parsed(sessionStorage.getItem(key));
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function writeTab(key, value){
+        try {
+            sessionStorage.setItem(key, JSON.stringify(value));
+        } catch (error) {
+            // Blocked or full: it still holds until the page reloads.
+        }
+    }
+
+    // The downloaded lists last as long as the tab, in storage that does not count towards Torn's.
+    function readList(key){
+        const list = readTab(key);
+        return list != null && typeof list.byName === 'object' ? list : null;
+    }
+
+    // Settings are kept in up to three places, because Torn's own storage is shared with every other
+    // script and can be full or cleared: the script manager's, Torn's, and this tab's. The newest counts.
+    function pullSettings(){
+        const kept = [readLocal(FLIP_KEY), readTab(FLIP_KEY)];
+        if (typeof GM_getValue === 'function'){
+            const own = GM_getValue(FLIP_KEY, null);
+            kept.push(typeof own === 'string' ? parsed(own) : own);
+        }
+        kept.forEach(function(one){
+            if (one != null && typeof one === 'object' && (one.at ?? 0) >= flip.at){
+                Object.assign(flip, one);
+            }
+        });
+    }
+
+    // Every change starts from the newest settings: this page may have been open since before another changed them.
+    let savedForGood = true;
+    function change(make){
+        pullSettings();
+        make();
+        flip.at = Date.now();
+        const text = JSON.stringify(flip);
+        writeTab(FLIP_KEY, flip);
+        let kept = false;
+        try {
+            localStorage.setItem(FLIP_KEY, text);
+            kept = true;
+        } catch (error) {
+            // Full or blocked.
+        }
+        if (typeof GM_setValue === 'function'){
+            GM_setValue(FLIP_KEY, text);
+            kept = kept || GM_getValue(FLIP_KEY, null) === text;
+        }
+        savedForGood = kept;
+        updateSettings();
+        layoutShop();
     }
 
     function hasValues(){
@@ -391,7 +458,7 @@
             if (!source.failed){
                 source.at = Date.now();
                 source.byName = byName;
-                store(source.key, { at: source.at, byName: byName });
+                writeTab(source.key, { at: source.at, byName: byName });
             }
             schedule();
         };
@@ -489,9 +556,10 @@
     // more than one press of Torn's Delta for one press here.
     function pressFlips(){
         const sort = canSortFlips();
-        flip.flips = !flipsOn() || sort;
-        flip.show = flip.show || flip.flips;
-        store(FLIP_KEY, flip);
+        change(function(){
+            flip.flips = !flipsOn() || sort;
+            flip.show = flip.show || flip.flips;
+        });
         if (flip.flips && (sort || sortedBy() == null)){
             pressSort('Delta');
         }
@@ -529,17 +597,11 @@
             input.setAttribute('aria-invalid', String(!good));
             return good ? value : null;
         };
-        const changed = function(){
-            store(FLIP_KEY, flip);
-            updateSettings();
-            layoutShop();
-        };
         [['percent', 1, 1000], ['fee', 0, 99], ['return', 0, 100000], ['profit', 0, 1e12]].forEach(function(one){
             field(one[0]).addEventListener('input', function(){
                 const value = number(field(one[0]), one[1], one[2]);
                 if (value != null){
-                    flip[{ percent: flip.sell, fee: 'fee', return: 'minReturn', profit: 'minProfit' }[one[0]]] = value;
-                    changed();
+                    change(function(){ flip[{ percent: flip.sell, fee: 'fee', return: 'minReturn', profit: 'minProfit' }[one[0]]] = value; });
                 }
             });
         });
@@ -549,10 +611,9 @@
             field('item').setAttribute('aria-invalid', String(!known));
             const percent = number(field('item-percent'), 1, 1000);
             if (known && percent != null){
-                flip.items[name.toLowerCase()] = percent;
+                change(function(){ flip.items[name.toLowerCase()] = percent; });
                 field('item').value = '';
                 field('item-percent').value = '';
-                changed();
             }
         };
         box.addEventListener('keydown', function(event){
@@ -566,22 +627,17 @@
                 return;
             }
             if (button.dataset.sell != null){
-                flip.sell = button.dataset.sell;
-                changed();
+                change(function(){ flip.sell = button.dataset.sell; });
             } else if (button.dataset.pawn != null){
-                flip.pawn = button.dataset.pawn === 'yes';
-                changed();
+                change(function(){ flip.pawn = button.dataset.pawn === 'yes'; });
             } else if (button.dataset.tier != null){
-                flip.tier = button.dataset.tier;
-                changed();
+                change(function(){ flip.tier = button.dataset.tier; });
             } else if (button.dataset.set === 'show'){
-                flip.show = !flip.show;
-                changed();
+                change(function(){ flip.show = !flip.show; });
             } else if (button.dataset.set === 'add'){
                 addItem();
             } else if (button.dataset.remove != null){
-                delete flip.items[button.dataset.remove];
-                changed();
+                change(function(){ delete flip.items[button.dataset.remove]; });
             }
         });
         return box;
@@ -626,7 +682,8 @@
         show.setAttribute('aria-pressed', String(flip.show));
         say(show, flip.show ? 'Shown' : 'Hidden');
         const minutes = Math.floor((Date.now() - values.at) / 60000);
-        say(box.querySelector('[data-status]'), !flip.show ? 'Nothing is downloaded while this is hidden'
+        say(box.querySelector('[data-status]'), !savedForGood ? 'Torn\'s storage is full, so settings last only until this tab closes. Clear out scripts you do not use'
+            : !flip.show ? 'Nothing is downloaded while this is hidden'
             : values.failed && !hasValues() ? 'Could not reach TornW3B, trying again soon'
             : !hasValues() ? 'Getting market values from TornW3B'
             : 'Market values from TornW3B, ' + (minutes < 1 ? 'just updated' : 'updated ' + minutes + ' min ago'));
@@ -676,14 +733,12 @@
         setTip(button, label);
         button.setAttribute('aria-label', label);
         button.innerHTML = icon(name) + '<b>' + label + '</b>';
-        const show = function(){ button.setAttribute('aria-pressed', String(isOn())); };
         button.addEventListener('click', function(event){
             event.stopPropagation();
             setOn(!isOn());
-            show();
             layoutShop();
         });
-        show();
+        button.fgbIsOn = isOn;
         return button;
     }
 
@@ -802,11 +857,11 @@
         });
         const views = document.createElement('div');
         views.className = 'fgb-shop-views';
-        const pictures = buildToggle('picture', 'Item pictures', function(){ return picturesOn; },
-            function(on){ picturesOn = on; store(PICTURES_KEY, on ? 1 : 0); });
+        const pictures = buildToggle('picture', 'Item pictures', function(){ return flip.pictures; },
+            function(on){ change(function(){ flip.pictures = on; }); });
         pictures.classList.add('fgb-shop-pictures');
-        views.append(pictures, buildToggle('list', 'List view', function(){ return listOn; },
-            function(on){ listOn = on; store(LIST_KEY, on ? 1 : 0); }));
+        views.append(pictures, buildToggle('list', 'List view', function(){ return flip.list; },
+            function(on){ change(function(){ flip.list = on; }); }));
         const settings = buildToggle('settings', 'Profit settings', function(){ return settingsOpen; },
             function(on){ settingsOpen = on; });
         settings.classList.add('fgb-shop-gear');
@@ -898,6 +953,7 @@
         head.style.display = showColumns ? '' : 'none';
         bar.querySelector('.fgb-shop-pictures').hidden = !showColumns;
         bar.querySelector('.fgb-shop-gear').hidden = !showColumns;
+        bar.querySelectorAll('.fgb-shop-views button').forEach(function(button){ setMark(button, 'aria-pressed', String(button.fgbIsOn())); });
         const flips = bar.querySelector('.fgb-shop-flips');
         flips.hidden = !showColumns;
         if (flips.getAttribute('aria-pressed') !== String(flipsOn())){
@@ -949,7 +1005,7 @@
         const height = Math.min(Math.floor(rowHeight / columns * 100) / 100, groups.length > 1 ? Infinity : SHOP_MAX_ROW_PX);
         // A search that finds nothing must not take the search box away.
         const oldBar = document.querySelector('.fgb-shop-bar');
-        if (groups.length === 0 && isBrowsing() && listOn && oldBar != null && tornBar?.el.isConnected && tornBar.search?.value){
+        if (groups.length === 0 && isBrowsing() && flip.list && oldBar != null && tornBar?.el.isConnected && tornBar.search?.value){
             return;
         }
         const list = groups[0]?.closest('[class*=itemsContainner]');
@@ -964,12 +1020,12 @@
         setMark(document.documentElement, 'data-fgb-narrow', narrow ? '1' : null);
         setMark(document.documentElement, 'data-fgb-tall', height >= 58 ? '1' : null);
         setMark(document.documentElement, 'data-fgb-light', isLight(list) ? '1' : null);
-        placeHead(groups[0], listOn);
-        if (!listOn){
+        placeHead(groups[0], flip.list);
+        if (!flip.list){
             clearLayout();
             return;
         }
-        setMark(document.documentElement, 'data-fgb-pictures', picturesOn ? 'on' : 'off');
+        setMark(document.documentElement, 'data-fgb-pictures', flip.pictures ? 'on' : 'off');
         refreshValues();
         setMark(document.documentElement, 'data-fgb-profits', hasPrices() ? '1' : null);
         setMark(document.documentElement, 'data-fgb-flips', flipsOn() && hasPrices() ? '1' : null);
@@ -980,55 +1036,72 @@
             }
             Array.from(group.children).forEach(layoutShopItem);
         });
-        orderRows(groups, rowHeight, height);
+        orderRows(groups, rowHeight, height, columns);
     }
 
     // With Easy flips on: anything Pawn Hub pays you a profit on, then the other easy flips, each with the
     // best return first, then the rest as Torn has it, then $1 listings locked to you. Only rows Torn has
-    // already drawn can move, and only while the top of the list is among them: further down, rows moved
-    // up would end up above the screen, out of sight.
+    // already drawn can move. The order is settled once, while the top of the list is drawn, and kept while
+    // you scroll: working it out again for every row Torn adds or drops made rows jump under your thumb.
     const PAWN = 0;
     const FLIP = 1;
     const PLAIN = 2;
     const SUNK = 3;
     const ranks = new WeakMap();
     let ranksByPlace = new Map();
+    let order = null;
 
-    function orderRows(groups, rowHeight, height){
-        const slots = [];
+    function orderRows(groups, rowHeight, height, columns){
         const rows = groups.map(function(group){ return group.closest('[class*=row___]'); });
-        const list = groups[0].closest('[class*=itemsContainner]');
-        // Measured on screen, not with offsetTop: Torn slides each row into place with a transform, so
-        // every row's offsetTop is 0 and they would all seem to be in the same spot.
-        const start = list.getBoundingClientRect().top;
-        const tops = rows.map(function(row){ return row.getBoundingClientRect().top - start; });
         const even = rows.every(function(row){ return Math.abs(row.offsetHeight - rowHeight) <= 1; });
-        if (document.documentElement.hasAttribute('data-fgb-flips') && even && Math.min(...tops) < rowHeight){
+        const drawn = new Map();
+        if (document.documentElement.hasAttribute('data-fgb-flips') && even){
+            // Measured on screen, not with offsetTop: Torn slides each row into place with a transform, so
+            // every row's offsetTop is 0 and they would all seem to be in the same spot.
+            const start = rows[0].parentElement.getBoundingClientRect().top;
             groups.forEach(function(group, at){
-                Array.from(group.children).forEach(function(item, index){ slots.push({ item: item, top: tops[at] + index * height }); });
+                const row = Math.round((rows[at].getBoundingClientRect().top - start) / rowHeight);
+                Array.from(group.children).forEach(function(item, index){ drawn.set(row * columns + index, item); });
             });
-            slots.sort(function(a, b){ return a.top - b.top; });
             // Never put one row on top of another: if the places do not add up, nothing moves.
-            if (slots.some(function(slot, index){ return index > 0 && slot.top - slots[index - 1].top < height - 1.5; })){
-                slots.length = 0;
+            if (drawn.size !== groups.reduce(function(sum, group){ return sum + group.children.length; }, 0)){
+                drawn.clear();
             }
         }
-        const seen = new Map();
-        slots.forEach(function(slot){
-            // A row being bought keeps the rank it had, so it stays under the mouse until it is done.
-            slot.rank = ranks.get(slot.item) ?? ranksByPlace.get(Math.round(slot.top)) ?? { tier: PLAIN, gain: 0 };
-            seen.set(Math.round(slot.top), slot.rank);
-        });
-        ranksByPlace = seen;
-        const wanted = new Map();
-        slots.slice().sort(function(a, b){
-            return a.rank.tier - b.rank.tier || (a.rank.tier <= FLIP && a.rank.gain !== b.rank.gain ? b.rank.gain - a.rank.gain : a.top - b.top);
-        }).forEach(function(slot, index){
-            const by = Math.round((slots[index].top - slot.top) * 100) / 100;
-            if (by !== 0){
-                wanted.set(slot.item, by + 'px');
+        // A row being bought keeps the rank it had, so it stays under the mouse until it is done.
+        const now = new Map();
+        drawn.forEach(function(item, place){ now.set(place, ranks.get(item) ?? ranksByPlace.get(place) ?? { tier: PLAIN, gain: 0, id: '' }); });
+        ranksByPlace = now;
+
+        const key = [flip.at, hasValues(), hasPawn()].join();
+        const same = order != null && order.key === key && Array.from(now).every(function(one){ return one[0] >= order.ids.length || order.ids[one[0]] === one[1].id; });
+        if (!same){
+            order = null;
+            let size = 0;
+            while (now.has(size)){
+                size++;
             }
-        });
+            if (size > 0){
+                const places = Array.from({ length: size }, function(_, place){ return place; });
+                const sorted = places.slice().sort(function(a, b){
+                    const one = now.get(a);
+                    const other = now.get(b);
+                    return one.tier - other.tier || (one.tier <= FLIP && one.gain !== other.gain ? other.gain - one.gain : a - b);
+                });
+                order = { key: key, ids: places.map(function(place){ return now.get(place).id; }), sorted: sorted };
+            }
+        }
+        // Once Torn has dropped a row that would show further down, its place would be empty: back to Torn's order.
+        const whole = order != null && order.sorted.every(function(from, to){ return !drawn.has(to) || drawn.has(from); });
+        const spot = function(place){ return Math.floor(place / columns) * rowHeight + place % columns * height; };
+        const wanted = new Map();
+        if (whole){
+            order.sorted.forEach(function(from, to){
+                if (from !== to && drawn.has(from)){
+                    wanted.set(drawn.get(from), Math.round((spot(to) - spot(from)) * 100) / 100 + 'px');
+                }
+            });
+        }
         groups.forEach(function(group){
             Array.from(group.children).forEach(function(item){ moveRow(item, wanted.get(item)); });
         });
@@ -1265,6 +1338,7 @@
         let isOpen = false;
         let gain = 0;
         let isPawn = false;
+        let id = '';
         part(step.act, 'act');
         mark(step.act, 'data-fgb-label', step.label);
         part(step.no, 'no');
@@ -1322,6 +1396,7 @@
             let profit = name != null ? profitOn(shopLabel(name), cost) : null;
             isOpen = step.name === 'idle' && cost === 1 && !step.locked;
             isPawn = profit?.pawn === true;
+            id = (name != null ? shopLabel(name) : '') + '|' + cost;
             gain = profit?.each != null ? profit.each / cost : cost === 1 ? Infinity : 0;
             if (step.locked){
                 // Not for sale to you, so there is no profit to show.
@@ -1495,7 +1570,7 @@
         }
         markOpen(item, isOpen);
         if (step.name === 'idle'){
-            ranks.set(item, { tier: step.locked ? SUNK : grade === 'yes' ? (isPawn ? PAWN : FLIP) : PLAIN, gain: gain });
+            ranks.set(item, { tier: step.locked ? SUNK : grade === 'yes' ? (isPawn ? PAWN : FLIP) : PLAIN, gain: gain, id: id });
         } else {
             ranks.delete(item);
         }
@@ -1540,14 +1615,27 @@
             schedule();
         }
     }, true);
-    // Settings changed in another tab: take them over, or the next change here would save the old ones back.
+    // Settings may have changed on another page while this one was out of sight or kept by the Back button.
+    const catchUp = function(){
+        pullSettings();
+        schedule();
+    };
     window.addEventListener('storage', function(event){
         if (event.key === FLIP_KEY){
-            Object.assign(flip, readStored(FLIP_KEY));
+            catchUp();
+        }
+    });
+    window.addEventListener('pageshow', catchUp);
+    document.addEventListener('visibilitychange', catchUp);
+    window.addEventListener('hashchange', schedule);
+    // Only a new width matters: a phone changes the height for its keyboard and address bar all the time.
+    let width = window.innerWidth;
+    window.addEventListener('resize', function(){
+        if (window.innerWidth !== width){
+            width = window.innerWidth;
+            tornBar = null;
             schedule();
         }
     });
-    window.addEventListener('hashchange', schedule);
-    window.addEventListener('resize', function(){ showTornBar(); tornBar = null; schedule(); });
     schedule();
 })();
