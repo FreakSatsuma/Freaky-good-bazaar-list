@@ -8,13 +8,14 @@ A Tampermonkey / Violentmonkey userscript for [Torn](https://www.torn.com) that 
 - **Profit on every item**: what you would make reselling it, using market values from [TornW3B](https://weav3r.dev/). It adds up with the quantity you are buying, and shows again on the Yes row.
 - **Easy flips**: one press sorts by Torn's Delta, biggest discount first, and dims everything that is not worth flipping.
 - **$1 listings**: Torn opens each one to a few players picked at random. Ones that are not open to you say Locked and cannot be pressed; ones that are count as easy flips.
+- **Not enough money**: the row shakes once with a red outline instead of showing Torn's message.
 - **Settings**: where you sell (bazaar or item market), your price as a percentage of market value, the item market fee, what counts as an easy flip, and your own percentage for particular items.
 - **Phones and Torn PDA**: each item takes two lines, with buttons sized for a thumb. Follows Torn's light and dark modes.
 - **Same-spot buying**: Buy, Yes and Done land in the same place on the row, so you can buy without moving your mouse. Yes is orange and appears a moment late, so a double-click on Buy cannot purchase.
 
 Every click is yours. The script never buys for you, sends Torn no requests of its own and needs no API key. Pressing a sort button or typing in the search box is passed on to Torn's own, once for each press.
 
-**Status:** 1.0.0 was used on live Torn, and buying worked. 1.2.0's toolbar and list have been seen working there too. So have 1.2.2's fixes for the black boxes and jumping weapon rows. 1.2.3's hover highlight, 1.3's profit, settings and $1 handling, and the phone layout have only been tested on the mock page so far. Try it on a cheap item first.
+**Status:** 1.0.0 was used on live Torn, and buying worked. 1.2.0's toolbar and list have been seen working there too. So have 1.2.2's fixes for the black boxes and jumping weapon rows. 1.2.3's hover highlight, 1.3's profit, settings and $1 handling, 1.4.0's shake, and the phone layout have only been tested on the mock page so far. Try it on a cheap item first.
 
 ## What it downloads
 

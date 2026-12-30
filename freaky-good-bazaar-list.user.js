@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.3.2
+// @version      1.4.0
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -162,6 +162,7 @@
 [data-fgb-item=idle]:hover [data-fgb-part=act]:not(:active),[data-fgb-item=idle]:hover [data-fgb-spot]::after{background-color:var(--fgb-go)!important;color:#fff!important}
 [data-fgb-item] [data-fgb-part=act]:hover:not(:active),[data-fgb-item=buy] [data-fgb-part=act]:hover{background-color:var(--fgb-go-hover)!important}
 [data-fgb-item=confirm] [data-fgb-part=act]:hover:not(:active){background-color:var(--fgb-pay-hover)!important}
+[data-fgb-item=note] [data-fgb-part=act]:hover:not(:active),[data-fgb-item=done] [data-fgb-part=act]:hover:not(:active){background-color:var(--fgb-press)!important}
 [data-fgb-item] [data-fgb-part=no]:hover{background-color:var(--fgb-press)!important}
 }
 
@@ -170,9 +171,14 @@
 [data-fgb-item=idle][data-fgb-locked] [data-fgb-spot]::after{content:"Locked"}
 [data-fgb-item=idle][data-fgb-locked] [data-fgb-part=name]{color:var(--fgb-muted)!important}
 
+/* Not enough money: one shake and a red outline that fades */
+[data-fgb-item][data-fgb-shake]{outline:2px solid transparent;outline-offset:-2px;animation:fgb-shake .36s cubic-bezier(.36,.07,.19,.97),fgb-short .9s ease-out}
+@keyframes fgb-shake{15%{transform:translateX(-5px)}35%{transform:translateX(5px)}55%{transform:translateX(-4px)}75%{transform:translateX(3px)}}
+@keyframes fgb-short{0%,60%{outline-color:#e5484d}}
+
 [data-fgb-item][data-fgb-item=other]{overflow:visible!important;z-index:5;padding:0!important}
 [data-fgb-item=other]>*{min-height:78px!important;flex:1 1 auto;align-self:flex-start;background-color:var(--fgb-raised);color:var(--fgb-text)}
-[data-fgb-item=confirm] [data-fgb=flat],[data-fgb-item=done] [data-fgb=flat]{font-size:0!important}
+[data-fgb-item=confirm] [data-fgb=flat],[data-fgb-item=done] [data-fgb=flat],[data-fgb-item=note] [data-fgb=flat]{font-size:0!important}
 /* Torn styles this same pseudo-element on live pages, so every property that matters is forced */
 [data-fgb-item][data-fgb-msg]::before{content:attr(data-fgb-msg)!important;display:block!important;position:static!important;visibility:visible!important;opacity:1!important;order:1;flex:1 1 0!important;width:auto!important;min-width:0!important;height:auto!important;margin:0!important;padding:0!important;border:0!important;background:none!important;color:var(--fgb-text)!important;font:500 13px/16px var(--fgb-font)!important;overflow:hidden!important;text-overflow:ellipsis;white-space:nowrap!important}
 [data-fgb-item=done][data-fgb-msg]::before{color:var(--fgb-done)!important}
@@ -239,7 +245,7 @@
 [data-fgb-tall] [data-fgb-item] [data-fgb-part=pic]{width:56px!important}
 /* Tall rows: the button looks smaller than the area that can be pressed */
 [data-fgb-tall] [data-fgb-item] [data-fgb-part=act],[data-fgb-tall] [data-fgb-spot]::after,[data-fgb-tall] [data-fgb-item] [data-fgb-part=no]{border-width:14px 2px!important;border-radius:10px/22px!important}
-@media (prefers-reduced-motion:reduce){.fgb-shop-bar button{transition:none}}
+@media (prefers-reduced-motion:reduce){[data-fgb-item][data-fgb-shake]{animation:fgb-short .9s ease-out}.fgb-shop-bar button{transition:none}}
 `);
 
     function readSetting(key){
@@ -926,6 +932,44 @@
         return item.matches(LOCKED) || item.querySelector(LOCKED) != null;
     }
 
+    const SHORT = /enough (?:money|cash|funds)|afford|insufficient funds|have that much (?:money|cash)/i;
+    // Set when Yes is pressed without the money for it, until Torn answers.
+    let shortFor = null;
+    let lastShake = { name: '', at: 0 };
+
+    // The cash Torn shows beside your name, or null when it is not on the page.
+    function cashOnHand(){
+        const el = document.querySelector('#user-money');
+        const cash = parseInt((el?.getAttribute('data-money') ?? el?.textContent ?? '').replace(/[^\d]/g, ''), 10);
+        return Number.isNaN(cash) ? null : cash;
+    }
+
+    function costsTooMuch(bought){
+        const cash = cashOnHand();
+        return bought != null && cash != null && bought.price * amountIn(bought.input) > cash;
+    }
+
+    // Which listing, by where it is: a bazaar can hold the same item many times, and Torn may swap the element.
+    function placeOf(item){
+        return Math.round(item.getBoundingClientRect().top + window.scrollY);
+    }
+
+    function isShortFor(item, name){
+        return shortFor != null && shortFor.name === name && Date.now() - shortFor.at < 10000 && Math.abs(shortFor.place - placeOf(item)) < 8;
+    }
+
+    // Once for each attempt, however often Torn redraws the row.
+    function shake(item, name){
+        shortFor = null;
+        const now = Date.now();
+        if (lastShake.name === name && now - lastShake.at < 1500){
+            return;
+        }
+        lastShake = { name: name, at: now };
+        setMark(item, 'data-fgb-shake', '1');
+        setTimeout(function(){ setMark(item, 'data-fgb-shake', null); }, 900);
+    }
+
     // Which step of buying an item is at, and the Torn button that moves it on. A step this does
     // not recognise returns null and is left as Torn draws it.
     function readShopStep(item){
@@ -950,6 +994,13 @@
         }
         if (/you bought/i.test(item.textContent)){
             return close != null ? { name: 'done', act: close, label: 'Done' } : null;
+        }
+        // Torn's answer when something went wrong: only words, and perhaps a way to close them.
+        let short = SHORT.test(item.textContent);
+        let onlyWords = shopLabel(item) !== '' && item.querySelector('[class*=itemDescription__]') == null
+            && controls.every(function(el){ return el === close || el.contains(close); });
+        if (short || onlyWords){
+            return { name: 'note', act: close, label: 'Close', short: short || costsTooMuch(purchases.get(item) ?? lastPurchase) };
         }
         if (item.querySelector('[class*=itemDescription__]') == null || item.querySelector('[class*=price__]') == null){
             return null;
@@ -993,7 +1044,7 @@
         // While a purchase is open, the normal row can still be sitting underneath it.
         if (step.name !== 'idle'){
             const OLD_ROW = '[class*=controlPanelButton],[class*=itemDescription__]';
-            for (let el = step.act; el !== item; el = el.parentElement){
+            for (let el = step.act ?? item; el !== item; el = el.parentElement){
                 Array.from(el.parentElement.children).forEach(function(other){
                     if (other !== el && (other.matches(OLD_ROW) || other.querySelector(OLD_ROW) != null)){
                         mark(other, 'data-fgb', 'hide');
@@ -1026,6 +1077,10 @@
             }
             let stock = amount != null ? shopLabel(amount).match(/^\(?\s*([\d,]+)\s*in stock\s*\)?$/i) : null;
             mark(amount, 'data-fgb-stock', stock != null ? stock[1] : null);
+            // Torn went back to the plain row, or kept the form open, without the money: say so here.
+            if (name != null && (step.name === 'buy' ? SHORT.test(item.textContent) : isShortFor(item, shopLabel(name)))){
+                shake(item, shopLabel(name));
+            }
             let cost = price != null ? priceIn(price) : NaN;
             let profit = name != null ? profitOn(shopLabel(name), cost) : null;
             if (step.locked){
@@ -1111,6 +1166,10 @@
                 mark(el, 'data-fgb', 'hide');
                 return;
             }
+            if (!holdsPart && step.name === 'buy' && SHORT.test(shopLabel(el))){
+                mark(el, 'data-fgb', 'hide');
+                return;
+            }
             if (!holdsPart && (ownText || el.children.length === 0 || el.matches('button,a,input,svg,img'))){
                 mark(el, 'data-fgb', 'leaf');
                 return;
@@ -1118,7 +1177,7 @@
             mark(el, 'data-fgb', 'flat');
             Array.from(el.children).forEach(flatten);
         };
-        if (step.name === 'confirm' || step.name === 'done'){
+        if (step.name === 'confirm' || step.name === 'done' || step.name === 'note'){
             // Torn's sentence comes in pieces and line breaks: show it as one line, word for word.
             let words = [];
             let walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
@@ -1145,6 +1204,13 @@
             }
             thumbName = bought?.name ?? Array.from(pictures.keys()).filter(function(name){ return msg.includes(name); })
                 .sort(function(a, b){ return b.length - a.length; })[0] ?? '';
+            if (step.short){
+                // The shake says it: only the item's name stays on the row.
+                let wanted = bought ?? lastPurchase;
+                msg = wanted?.name ?? '';
+                thumbName = msg;
+                shake(item, msg);
+            }
             let keep = [step.act, step.no, step.close].filter(Boolean);
             let trim = function(el){
                 if (marks.has(el)){
@@ -1207,6 +1273,15 @@
     // Straight away, not on the next frame: waiting let Torn's own layout flash up after a purchase.
     new MutationObserver(layoutShop).observe(document.querySelector('#bazaarRoot') ?? document.body,
         { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+    // Only watches: Torn still gets the press, and still decides.
+    document.addEventListener('click', function(event){
+        const item = event.target.closest?.('[data-fgb-item=confirm]');
+        if (item == null || event.target.closest('[data-fgb-part=act]') == null){
+            return;
+        }
+        const bought = purchases.get(item) ?? (lastPurchase != null && item.getAttribute('data-fgb-msg').includes(lastPurchase.name) ? lastPurchase : null);
+        shortFor = costsTooMuch(bought) ? { name: bought.name, place: placeOf(item), at: Date.now() } : null;
+    }, true);
     // Typing a quantity changes no element, so Torn's page has to be listened to for it.
     document.addEventListener('input', function(event){
         if (event.target.closest?.('[data-fgb-item]') != null){
