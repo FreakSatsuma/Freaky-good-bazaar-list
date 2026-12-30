@@ -26,5 +26,19 @@ await Promise.all(['','&hover=1','&btn=1&replace=1'].map(async(q,i)=>{const p=aw
  await p.click('text=List view');const m=await p.evaluate(()=>new Promise(r=>{let n=0;new MutationObserver(x=>n+=x.length).observe(document.querySelector('#bazaarRoot'),{attributes:true,subtree:true,childList:true});setTimeout(()=>r(n),500)}));console.log('idle mutations',m);
 }));
 for(const q of ['&n=1','&n=2','&cols=1','&n=4']){const p=await go(q);console.log(q,JSON.stringify(await cols(p)))}
+// problems seen on live Torn
+{const p=await go('&mute=1');
+ console.log('live',JSON.stringify(await p.evaluate(()=>{const L=e=>Math.round(e.getBoundingClientRect().left);const row=document.querySelector('.item___G');const h=document.querySelectorAll('.fgb-shop-head span');const R=[...document.querySelectorAll('.item___G')].map(e=>e.getBoundingClientRect());
+  const text=e=>{const r=document.createRange();r.selectNodeContents(e);return Math.round(r.getBoundingClientRect().left)};
+  return {box:[...document.querySelectorAll('canvas')].some(e=>e.offsetWidth>0),price:[L(h[1]),text(row.querySelector('.price___d'))],stock:[L(h[2]),text(row.querySelector('.amount___K'))],maxGap:Math.max(...R.slice(1).map((r,i)=>r.top-R[i].bottom)).toFixed(2),sort:document.querySelector('.fgb-shop-sort').textContent,title:document.querySelector('.title___T').offsetHeight}})));
+ const it=()=>p.locator('.item___G').nth(4);
+ await p.evaluate(()=>set(5,'buy'));await p.waitForTimeout(100);console.log('total',await p.evaluate(()=>{const t=document.querySelector('[data-fgb=total]'),a=t.closest('[data-fgb-part=amount]');return t.textContent+' one line '+(a.offsetHeight<=16)}));
+ await p.screenshot({path:S+'/buy.png',clip:{x:410,y:0,width:800,height:300}});
+ await p.fill('.buyAmountInput___i','3');await p.evaluate(()=>set(5,'confirm'));await p.waitForTimeout(500);
+ console.log('mute confirm',await it().evaluate(e=>[getComputedStyle(e,'::before').content,getComputedStyle(e,'::before').position,getComputedStyle(e,'::after').backgroundImage.slice(0,14)].join(' | ')));
+ await p.screenshot({path:S+'/confirm.png',clip:{x:410,y:0,width:800,height:300}});
+ // rows Torn draws inside an animation frame must be laid out before that frame is painted
+ console.log('flash',await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>{for(const k in kept)delete kept[k];set(null,null);Promise.resolve().then(()=>Promise.resolve()).then(()=>r([...document.querySelectorAll('.item___G')].filter(e=>!e.dataset.fgbItem).length))}))));
+}
 const p=await go('');await p.evaluate(()=>{location.hash='#/add'});await p.waitForTimeout(300);console.log('add tab marks',await p.evaluate(()=>document.querySelectorAll('[data-fgb-item],.fgb-shop-bar,.fgb-shop-head').length));
 await b.close()})()

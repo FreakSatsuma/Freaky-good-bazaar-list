@@ -8,7 +8,7 @@ A Tampermonkey / Violentmonkey userscript for [Torn](https://www.torn.com) that 
 
 Every click is yours. The script never clicks for you, sends no requests and needs no API key.
 
-**Status:** tested on a mock page only, not yet on live Torn. Try it on a cheap item first.
+**Status:** 1.0.0 was used on live Torn, and buying worked. 1.1.0 fixes the layout problems seen there, but has only been tested on the mock page so far. Try it on a cheap item first.
 
 ## Install
 
@@ -16,7 +16,7 @@ Create a new script in Tampermonkey, paste in all of `freaky-good-bazaar-list.us
 
 ## Notes for development
 
-- A buying step the script does not recognise is shown as Torn draws it. The Yes/No and "You bought" steps were built from a screen recording, so check those first if something looks off.
+- A buying step the script does not recognise is shown as Torn draws it. The Yes/No and "You bought" steps were built from a screen recording, so check those first if something looks off. In the live recording Torn went straight from the loading dots to the next item, with no "You bought" step.
 - There is no search or sorting: Torn only loads the items near where you have scrolled, so a filter here would miss the rest.
 - Test: `node test/run.js` (needs Playwright). It runs the script on `test/bazaar-mock.html` and saves screenshots in `test/`.
 

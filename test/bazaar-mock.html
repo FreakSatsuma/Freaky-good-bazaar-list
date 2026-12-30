@@ -11,7 +11,12 @@ button{background:none;border:0;color:inherit}
 .buyMenu___q,.confirm___q{position:absolute;inset:0;background:#444;padding:8px;box-sizing:border-box}
 .buyForm___z{position:absolute;right:0;top:0;width:44px;height:100%}.buyAmountInput___i{width:44px;height:38px;background:#000;color:#fff;border:0}.buy___m{color:#7bf}
 .close___c{position:absolute;right:50px;top:6px}.confirm___q .close___c{right:6px}.success{color:#8c0}
-</style></head><body><div id="bazaarRoot"><div class="itemsContainner___a"><div><div id="list"></div></div></div></div>
+/* Seen on live Torn: a flex price line, a backdrop box, and a styled ::before on each item */
+.description___Y .price___d{display:flex;gap:6px}.itemsContainner___a{margin-top:10px}.title___T{height:26px;line-height:26px;text-align:center}
+.item___G.item___G::before{content:"";position:absolute;left:0;top:0;width:1px;height:100%;background:#111}
+.imgBar___D canvas{position:absolute;inset:0;background:#000}.imgBar___D .imgContainer___t{position:relative;z-index:1}
+.dmg___i{display:inline-block;width:12px;height:12px;background:#aaa}.buyMenu___q .amount___K span{display:inline-block}
+</style></head><body><div id="bazaarRoot"><div class="itemsContainner___a"><div><div class="title___T">Items ordered by Default ascending</div><div id="list"></div></div></div></div>
 <script>
 const N=['Skirt','Boob Tube','Towel','Turtleneck','Microwave','Scrap Metal','Notepad','Shampoo','Television','Halterneck','Soap on a Rope','CD Player','Floor Cleaner','Spoon','Trout','Samurai Sword','Capri Pants','Toothpaste'];
 const Q=new URLSearchParams(location.search);const hov=Q.has('hover');const C=+(Q.get('cols')||3);const div=!Q.has('btn');
@@ -21,17 +26,17 @@ const list=document.getElementById('list');
 const img='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><circle cx="50" cy="25" r="20" fill="teal"/></svg>');
 function set(id,s){open=id;step=s;render(true)}
 function finish(){if(step==='done')items=items.filter(i=>i.id!==open);set(null,null)}
-function itemEl(it){const d=document.createElement('div');d.className='item___G';
+const kept={};function itemEl(it){const mute=Q.has('mute');const d=mute&&kept[it.id]||document.createElement('div');kept[it.id]=d;d.className='item___G';
  const st=open===it.id?step:null;
  if(st==='wait'){d.innerHTML='<div class="confirm___q"><i></i></div>';return d}
  if(st==='weird'){d.innerHTML='<div class="confirm___q">Something Torn changed<br>line two<br>line three</div>';return d}
  const cp='<div class="controlPanel___k"><button class="controlPanelButton___R" aria-label="Show info"><svg width="16" height="16"><circle cx="8" cy="8" r="6" fill="#ccc"/></svg></button><button class="controlPanelButton___R c">c</button></div>';
- d.innerHTML=`<div class="itemDescription___j"><div class="imgBar___D"><div class="imgContainer___t"><img src="${img}"></div>${hov?'':cp}${it.name==='Trout'?'<div class="bonuses___b"><span>35.00</span> <span>90.00</span></div>':''}</div><div class="description___Y"><p class="name___B">${it.name}</p><p class="price___d">$${it.price.toLocaleString()} <span style="color:#8c0">7%</span></p><p class="amount___K">(<span>${it.amt}</span> in stock)</p></div></div>`;
+ d.innerHTML=`<div class="itemDescription___j"><div class="imgBar___D"><canvas width="100" height="50"></canvas><div class="imgContainer___t"><img src="${img}"></div>${hov?'':cp}${it.name==='Trout'?'<div class="bonuses___b"><i class="dmg___i"></i><span>35.00</span> <i class="dmg___i"></i><span>90.00</span></div>':''}</div><div class="description___Y"><p class="name___B">${it.name}</p><p class="price___d">$${it.price.toLocaleString()} <span style="color:#8c0">7%</span></p><p class="amount___K">(<span>${it.amt}</span> in stock)</p></div></div>`;
  const bind=()=>{d.querySelector('.c').onclick=()=>set(it.id,'buy')};
  if(hov){const b=d.querySelector('.imgBar___D');b.onmouseenter=()=>{if(!b.querySelector('.controlPanel___k')){b.insertAdjacentHTML('beforeend',cp);bind()}};b.onmouseleave=()=>b.querySelector('.controlPanel___k')?.remove()}else bind();
  const X='<button class="close___c" aria-label="Close">X</button>';
- if(st==='buy'){const covers=Q.has('replace');if(covers)d.innerHTML='';d.insertAdjacentHTML('beforeend',`<div class="buyMenu___q"><div class="info___"><p class="name___B">${it.name}</p><p class="price___d">$${it.price}</p><p class="amount___K">(${it.amt} in stock)</p></div>${X}<div class="buyForm___z"><input class="buyAmountInput___i" value="${it.amt}"><button class="buy___m">Buy</button><span>fill max</span></div></div>`);d.querySelector('.buy___m').onclick=()=>set(it.id,'confirm')}
- if(st==='confirm'){const t=div?'div':'button';d.insertAdjacentHTML('beforeend',`<div class="confirm___q">Buy ${it.amt} x ${it.name} for $${it.price*it.amt}?${X}<div><${t} class="y">Yes</${t}> <${t} class="n">No</${t}></div></div>`);d.querySelector('.y').onclick=()=>{bought.push(it.name);set(it.id,'wait');setTimeout(()=>set(it.id,'done'),150)};d.querySelector('.n').onclick=()=>set(null,null)}
+ if(st==='buy'){const covers=Q.has('replace');if(covers)d.innerHTML='';d.insertAdjacentHTML('beforeend',`<div class="buyMenu___q"><div class="info___"><p class="name___B">${it.name}</p><p class="price___d">$${it.price}</p><p class="amount___K">(${it.amt} in stock)<span style="color:#8c0">$${(it.price*it.amt).toLocaleString()}</span></p></div>${X}<div class="buyForm___z"><input class="buyAmountInput___i" value="${it.amt}"><button class="buy___m">Buy</button><span>fill max</span></div></div>`);d.querySelector('.buy___m').onclick=()=>set(it.id,'confirm')}
+ if(st==='confirm'){const t=div?'div':'button';d.insertAdjacentHTML('beforeend',`<div class="confirm___q">${mute?'':`Buy ${it.amt} x ${it.name} for $${it.price*it.amt}?`}${X}<div><${t} class="y">Yes</${t}> <${t} class="n">No</${t}></div></div>`);d.querySelector('.y').onclick=()=>{bought.push(it.name);set(it.id,'wait');setTimeout(()=>set(it.id,'done'),150)};d.querySelector('.n').onclick=()=>set(null,null)}
  if(st==='done')d.insertAdjacentHTML('beforeend',`<div class="confirm___q success"><span>You bought ${it.amt} x ${it.name}</span><br>from Someone's bazaar<br>for a total of $${it.price*it.amt}${X}</div>`);
  const x=d.querySelector('.close___c');if(x)x.onclick=finish;return d}
 let range='';function render(f){const rows=Math.ceil(items.length/C);list.style.cssText=`position:relative;height:${rows*80}px`;const top=scrollY;const a=Math.max(0,Math.floor(top/80)-2),b=Math.min(rows,a+16);if(!f&&range===a+','+b)return;range=a+','+b;list.innerHTML='';for(let r=a;r<b;r++){const R=document.createElement('div');R.className='row___L';R.style.top=r*80+'px';R.innerHTML='<div class="rowItems___x"></div>';items.slice(r*C,r*C+C).forEach(i=>R.firstChild.append(itemEl(i)));list.append(R)}}
