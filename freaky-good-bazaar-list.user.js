@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.6.2
+// @version      1.6.3
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -66,6 +66,7 @@
 .fgb-shop-search:focus-within{outline:2px solid var(--fgb-focus);outline-offset:-2px}
 .fgb-shop-search input{all:unset;flex:1 1 0;min-width:0;height:100%;color:var(--fgb-text);font:400 13px/16px var(--fgb-font)}
 .fgb-shop-search input::placeholder{color:var(--fgb-muted);opacity:1}
+.fgb-shop-bar .fgb-shop-flips{min-width:76px}
 .fgb-shop-bar .fgb-shop-flips[aria-pressed=true]{background:var(--fgb-go);color:#fff}
 .fgb-shop-views{display:flex;gap:2px;flex:none;margin-left:auto}
 .fgb-shop-bar .fgb-shop-views button{width:32px;padding:0;color:var(--fgb-muted)}
@@ -171,6 +172,10 @@
 /* A $1 listing that is not open to you: says so, and cannot be pressed by mistake */
 [data-fgb-item=idle][data-fgb-locked][data-fgb-locked] [data-fgb-part=act],[data-fgb-item=idle][data-fgb-locked][data-fgb-locked] [data-fgb-spot]::after{background:none!important;color:var(--fgb-muted)!important;cursor:default;pointer-events:none!important}
 [data-fgb-item=idle][data-fgb-locked] [data-fgb-spot]::after{content:"Locked"}
+/* Torn writes "View Details" here in place of the eye: kept to the eye's width, so the columns line up */
+[data-fgb-item=idle][data-fgb-locked] [data-fgb=leaf][class*=controlPanelButton]{font-size:0!important;overflow:hidden!important}
+[data-fgb-item=idle][data-fgb-locked] [data-fgb=leaf][class*=controlPanelButton] *{font-size:0!important}
+[data-fgb-item=idle][data-fgb-locked] [data-fgb=leaf][class*=controlPanelButton]::after{content:"Info";color:var(--fgb-second);font:500 11px/16px var(--fgb-font)}
 [data-fgb-item=idle][data-fgb-locked] [data-fgb-part=name]{color:var(--fgb-muted)!important}
 
 /* A $1 listing that is open to you: a green outline that stays, and one shake when it comes into view */
@@ -445,21 +450,27 @@
         return amount > 0 ? amount : 0;
     }
 
-    // Turning it on sorts by Torn's own Delta, biggest discount first. One press, one sort.
-    function toggleFlips(){
-        flipsOn = !flipsOn;
+    // True when Torn could bring more of the flips up: it draws only part of a long bazaar, and in any
+    // order but Delta the rest can be anywhere below.
+    function canSortFlips(){
+        const now = document.querySelector('.fgb-shop-sort [aria-pressed=true]');
+        return tornBar != null && tornBar.sorts.some(function(sort){ return sort.word === 'Delta'; })
+            && (now == null || now.dataset.word !== 'Delta' || now.dataset.way === 'descending');
+    }
+
+    // Off: turns on and sorts. Left on from the last bazaar: sorts this one. Sorted: turns off. Never
+    // more than one press of Torn's Delta for one press here.
+    function pressFlips(){
+        const sort = canSortFlips();
+        flipsOn = !flipsOn || sort;
         flip.flips = flipsOn;
+        if (flipsOn && !flip.show){
+            flip.show = true;
+            updateSettings();
+        }
         store(FLIP_KEY, flip);
-        if (flipsOn){
-            if (!flip.show){
-                flip.show = true;
-                store(FLIP_KEY, flip);
-                updateSettings();
-            }
-            const now = document.querySelector('.fgb-shop-sort [aria-pressed=true]');
-            if (now == null || now.dataset.word !== 'Delta' || now.dataset.way === 'descending'){
-                pressSort('Delta');
-            }
+        if (flipsOn && sort){
+            pressSort('Delta');
         }
         layoutShop();
     }
@@ -717,6 +728,8 @@
         }
     }
 
+    const FLIPS_TITLE = 'Pawn Hub first if you use it, then best returns, with everything that is not an easy flip dimmed';
+
     function buildBar(){
         const bar = document.createElement('div');
         bar.className = 'fgb-shop-bar';
@@ -758,8 +771,8 @@
         flips.type = 'button';
         flips.className = 'fgb-shop-flips';
         flips.textContent = 'Easy flips';
-        flips.title = 'Pawn Hub first if you use it, then best returns, with everything that is not an easy flip dimmed';
-        flips.addEventListener('click', toggleFlips);
+        flips.title = FLIPS_TITLE;
+        flips.addEventListener('click', pressFlips);
         bar.append(flips, sort, search, views);
         return bar;
     }
@@ -844,6 +857,11 @@
         flips.hidden = !showColumns;
         if (flips.getAttribute('aria-pressed') !== String(flipsOn)){
             flips.setAttribute('aria-pressed', String(flipsOn));
+        }
+        const flipsText = flipsOn && canSortFlips() ? 'Sort flips' : 'Easy flips';
+        if (flips.textContent !== flipsText){
+            flips.textContent = flipsText;
+            flips.title = flipsText === 'Sort flips' ? 'Sort this bazaar to bring up the flips further down' : FLIPS_TITLE;
         }
         settings.hidden = !(showColumns && settingsOpen);
         updateSettings();

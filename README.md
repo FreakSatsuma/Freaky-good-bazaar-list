@@ -6,7 +6,7 @@ A Tampermonkey / Violentmonkey userscript for [Torn](https://www.torn.com) that 
 - **One toolbar**: sorting, search and the view switches share one line above the list, in place of Torn's own bar. Press a sort again to reverse it, if Torn does.
 - **Pictures on or off**: the picture button hides or shows them. **List view** off brings back Torn's own layout and sort bar.
 - **Profit on every item**: what you would make reselling it, using market values from [TornW3B](https://weav3r.dev/). It adds up with the quantity you are buying, and shows again on the Yes row.
-- **Easy flips**: one press sorts by Torn's Delta, moves the easy flips to the top with the best return first (anything Pawn Hub pays you a profit on goes above the rest, if you use it), and dims everything else. It stays on for every bazaar until you turn it off; opening a bazaar never presses a sort for you, so the rest stays in Torn's default order until you do. Torn draws only part of a long bazaar at a time, so only flips it has drawn can move up; scroll down to see the rest in Torn's order.
+- **Easy flips**: one press sorts by Torn's Delta, moves the easy flips to the top with the best return first (anything Pawn Hub pays you a profit on goes above the rest, if you use it), and dims everything else. It stays on for every bazaar until you turn it off; opening a bazaar never presses a sort for you, so the button says Sort flips until you press it to bring up the flips further down. Press again to turn it off. Torn draws only part of a long bazaar at a time, so only flips it has drawn can move up; scroll down to see the rest in Torn's order.
 - **Pawn Hub**: if you sell plushies and flowers to [Pawn Hub](https://z0cl.eu/PawnHub/index.php), say so in the settings and choose regular or premium. Profit on those items then uses its prices, marked PH. Any profit there counts as an easy flip, whatever your minimums are. Items it has too many of say Overstock and never count as easy flips.
 - **$1 listings**: Torn opens each one to a few players picked at random. Ones that are not open to you say Locked and cannot be pressed; ones that are get a green outline, shake once when they come into view, and count as easy flips. With Easy flips on, locked ones move below the rest in the same way.
 - **Not enough money**: the row shakes once with a red outline instead of showing Torn's message.
@@ -16,7 +16,7 @@ A Tampermonkey / Violentmonkey userscript for [Torn](https://www.torn.com) that 
 
 Every click is yours. The script never buys for you, sends Torn no requests of its own and needs no API key. Pressing a sort button or typing in the search box is passed on to Torn's own, once for each press.
 
-**Status:** 1.0.0 was used on live Torn, and buying worked. 1.2.0's toolbar and list have been seen working there too. So have 1.2.2's fixes for the black boxes and jumping weapon rows. 1.2.3's hover highlight, 1.3's profit, settings and $1 handling, 1.4.0's shake, 1.5's Pawn Hub prices, 1.6.0's $1 outline and ordering, and the phone layout have only been tested on the mock page so far. Try it on a cheap item first.
+**Status:** 1.0.0 was used on live Torn, and buying worked. 1.2.0's toolbar and list have been seen working there too. So have 1.2.2's fixes for the black boxes and jumping weapon rows. 1.2.3's hover highlight, 1.3's profit, settings and $1 handling, 1.4.0's shake, 1.5's Pawn Hub prices, 1.6.3's one-press sorting, and the phone layout have only been tested on the mock page so far. Try it on a cheap item first.
 
 ## What it downloads
 
