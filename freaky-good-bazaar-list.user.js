@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.7.2
+// @version      1.7.3
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -163,6 +163,11 @@
 [data-fgb-item=confirm] [data-fgb-part=act]{background-color:var(--fgb-pay)!important;color:#fff!important;visibility:visible;pointer-events:auto;animation:fgb-arm .35s}
 [data-fgb-item=confirm] [data-fgb-part=act]:active{background-color:var(--fgb-pay-hover)!important}
 @keyframes fgb-arm{0%,99%{visibility:hidden;pointer-events:none}}
+/* Buying at a loss: red, and the first press of Yes only asks again, with the same short delay (a new name starts it afresh) */
+[data-fgb-item=confirm][data-fgb-loss]{--fgb-pay:#b4232a;--fgb-pay-hover:#8f1c22;--fgb-pay-row:#341b1d}
+:root[data-fgb-light] [data-fgb-item=confirm][data-fgb-loss]{--fgb-pay-row:#fde4e4}
+[data-fgb-loss=asked] [data-fgb-part=act]{animation-name:fgb-arm-again}
+@keyframes fgb-arm-again{0%,99%{visibility:hidden;pointer-events:none}}
 [data-fgb-item] [data-fgb-part=no],[data-fgb-item] [data-fgb-part=close]{font-size:12px!important;padding:0 6px!important;cursor:pointer}
 [data-fgb-item] [data-fgb-part=no]{order:8;display:flex!important;align-items:center;justify-content:center;width:56px!important;height:100%!important;border:2px solid transparent!important;border-radius:8px!important;color:var(--fgb-text)!important;font-size:13px!important;background:var(--fgb-raised) padding-box!important}
 /* Hover only where there is a mouse, or it sticks after a tap */
@@ -312,7 +317,7 @@
     const PAWN_MAX_MS = 30 * 60 * 1000;
     const VALUES_MS = 5 * 60 * 1000;
     const RETRY_MS = 60 * 1000;
-    const flip = { at: 0, list: readLocal(LIST_KEY) !== 0, pictures: readLocal(PICTURES_KEY) !== 0, show: true, sell: 'bazaar', bazaar: 99, market: 100, fee: 5, minReturn: 5, minProfit: 0, pawn: false, tier: 'regular', flips: false, items: {} };
+    const flip = { at: 0, list: readLocal(LIST_KEY) !== 0, pictures: readLocal(PICTURES_KEY) !== 0, show: true, sell: 'bazaar', bazaar: 99, market: 100, fee: 5, minReturn: 5, minProfit: 0, warn: true, pawn: false, tier: 'regular', flips: false, items: {} };
     pullSettings();
     // The lists used to be kept here, where they took up room other scripts need too.
     dropLocal([VALUES_KEY, PAWN_KEY]);
@@ -585,6 +590,7 @@
             + '<span>Pawn Hub</span><div role="group" aria-label="Do you sell to Pawn Hub?"><small>Do you sell plushies and flowers to Pawn Hub?</small><button type="button" data-pawn="no">No</button><button type="button" data-pawn="yes">Yes</button></div>'
             + '<span data-tier-row>Pawn Hub prices</span><div data-tier-row role="group" aria-label="Your Pawn Hub prices"><button type="button" data-tier="regular">Regular</button><button type="button" data-tier="premium">Premium</button><small data-pawn-status></small></div>'
             + '<span>Easy flip</span><div><label for="fgb-return">At least</label><input id="fgb-return" inputmode="decimal" autocomplete="off" aria-label="Smallest return, percent"><label for="fgb-return">% return and $</label><input id="fgb-profit" data-money inputmode="numeric" autocomplete="off" aria-label="Smallest profit on each item, dollars"><label for="fgb-profit">profit each</label><small data-tier-row>Any profit counts at Pawn Hub</small></div>'
+            + '<span>Loss warning</span><div><button type="button" data-set="warn" aria-label="Loss warning"></button><small>Asks again before you buy at a loss. Works while Profit is shown</small></div>'
             + '<span>Item prices</span><div><input id="fgb-item" data-wide autocomplete="off" placeholder="Item name" aria-label="Item name" list="fgb-names"><datalist id="fgb-names"></datalist><input id="fgb-item-percent" inputmode="decimal" autocomplete="off" placeholder="99" aria-label="Your price for this item, percent of market value"><label for="fgb-item-percent">%</label><button type="button" data-set="add" data-solid>Add</button></div>'
             + '<span data-own></span><div data-own></div>'
             + '<span>Example</span><div><span>Worth $10,000, bought for $5,000: <strong data-example></strong></span></div>';
@@ -634,6 +640,8 @@
                 change(function(){ flip.tier = button.dataset.tier; });
             } else if (button.dataset.set === 'show'){
                 change(function(){ flip.show = !flip.show; });
+            } else if (button.dataset.set === 'warn'){
+                change(function(){ flip.warn = !flip.warn; });
             } else if (button.dataset.set === 'add'){
                 addItem();
             } else if (button.dataset.remove != null){
@@ -681,6 +689,9 @@
         const show = box.querySelector('[data-set=show]');
         show.setAttribute('aria-pressed', String(flip.show));
         say(show, flip.show ? 'Shown' : 'Hidden');
+        const warn = box.querySelector('[data-set=warn]');
+        warn.setAttribute('aria-pressed', String(flip.warn));
+        say(warn, flip.warn ? 'On' : 'Off');
         const minutes = Math.floor((Date.now() - values.at) / 60000);
         say(box.querySelector('[data-status]'), !savedForGood ? 'Torn\'s storage is full, so settings last only until this tab closes. Clear out scripts you do not use'
             : !flip.show ? 'Nothing is downloaded while this is hidden'
@@ -1037,6 +1048,10 @@
             Array.from(group.children).forEach(layoutShopItem);
         });
         orderRows(groups, rowHeight, height, columns);
+        // Only now: pressing it makes Torn redraw the rows measured above.
+        const next = formBuy;
+        formBuy = null;
+        next?.click();
     }
 
     // With Easy flips on: anything Pawn Hub pays you a profit on, then the other easy flips, each with the
@@ -1174,7 +1189,13 @@
     const pictures = new Map();
     const purchases = new WeakMap();
     const backdrops = new WeakSet();
+    // Rows where Yes was pressed once on a purchase at a loss: the next press goes through.
+    const lossAsked = new WeakSet();
     let lastPurchase = null;
+    // On a computer Torn's first Buy only opens a form with a second Buy in it. Pressing the first goes
+    // through both, to Torn's Yes or No, as on a phone. Yes is never pressed for you.
+    let opening = null;
+    let formBuy = null;
 
     function setThumb(item, name){
         const src = pictures.get(name);
@@ -1206,6 +1227,8 @@
         markOpen(item, false);
         ranks.delete(item);
         clearThumb(item);
+        lossAsked.delete(item);
+        setMark(item, 'data-fgb-loss', null);
         setMark(item, 'data-fgb-form', null);
         setMark(item, 'data-fgb-locked', null);
         setMark(item, 'data-fgb-profit', null);
@@ -1332,6 +1355,7 @@
         };
         let part = function(el, name){ mark(el, 'data-fgb-part', name); };
         let msg = null;
+        let loss = null;
         let thumbName = null;
         let profitText = null;
         let grade = null;
@@ -1426,6 +1450,11 @@
                 if (name != null){
                     lastPurchase = { name: shopLabel(name), price: cost, input: step.input };
                     purchases.set(item, lastPurchase);
+                    // A form that was already open is not the one just asked for.
+                    if (opening != null && opening.name === lastPurchase.name && Date.now() - opening.at < 1000 && item.getAttribute('data-fgb-item') !== 'buy'){
+                        opening = null;
+                        formBuy = step.act;
+                    }
                 }
                 thumbName = pic == null && name != null ? shopLabel(name) : null;
             } else if (isForm && name != null){
@@ -1515,7 +1544,14 @@
             if (step.name === 'confirm' && buying != null && msg !== ''){
                 let deal = profitOn(buying.name, buying.price);
                 if (deal?.each != null && amountIn(buying.input) > 0){
-                    msg += ' ' + outcome(deal.each * amountIn(buying.input)) + (deal.pawn ? ' at Pawn Hub' : '');
+                    const total = deal.each * amountIn(buying.input);
+                    loss = flip.warn && total < 0 ? (lossAsked.has(item) ? 'asked' : '1') : null;
+                    if (loss === 'asked'){
+                        msg = 'You would lose ' + signed(-total).slice(1) + '. ' + msg;
+                        mark(step.act, 'data-fgb-label', 'I\'m sure');
+                    } else {
+                        msg += ' ' + outcome(total) + (deal.pawn ? ' at Pawn Hub' : '');
+                    }
                 }
             }
             thumbName = bought?.name ?? Array.from(pictures.keys()).filter(function(name){ return msg.includes(name); })
@@ -1574,6 +1610,10 @@
         } else {
             ranks.delete(item);
         }
+        if (step.name !== 'confirm'){
+            lossAsked.delete(item);
+        }
+        setMark(item, 'data-fgb-loss', loss);
         setMark(item, 'data-fgb-form', isForm ? '1' : null);
         setMark(item, 'data-fgb-locked', step.locked ? '1' : null);
         setMark(item, 'data-fgb-profit', profitText);
@@ -1596,14 +1636,25 @@
     // Straight away, not on the next frame: waiting let Torn's own layout flash up after a purchase.
     new MutationObserver(layoutShop).observe(document.querySelector('#bazaarRoot') ?? document.body,
         { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
-    // Only watches: Torn still gets the press, and still decides.
+    // Only watches, except for the first Yes on a purchase at a loss: Torn never gets that one.
     document.addEventListener('click', function(event){
         const item = event.target.closest?.('[data-fgb-part=act]')?.closest('[data-fgb-item]');
         const step = item?.getAttribute('data-fgb-item');
         if (step === 'idle' && purchases.has(item)){
             lastPurchase = purchases.get(item);
+        } else if (step === 'idle'){
+            // With Shift held the form stays open, to choose how many.
+            const name = item.querySelector('[data-fgb-part=name]');
+            opening = name != null && !event.shiftKey ? { name: shopLabel(name), at: Date.now() } : null;
         }
         if (step !== 'confirm'){
+            return;
+        }
+        if (item.getAttribute('data-fgb-loss') === '1'){
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            lossAsked.add(item);
+            layoutShop();
             return;
         }
         const bought = purchases.get(item) ?? (lastPurchase != null && item.getAttribute('data-fgb-msg').includes(lastPurchase.name) ? lastPurchase : null);

@@ -1,8 +1,8 @@
-&btn=1&replace=1 buy,confirm,done,,buy,confirm,done, {"open":null,"step":null,"bought":["Spoon"],"n":150} {"open":null,"step":null,"bought":["Spoon","Trout"],"n":149}
+&btn=1&replace=1 confirm,done,,confirm,done, {"open":null,"step":null,"bought":["Spoon"],"n":150} {"open":null,"step":null,"bought":["Spoon","Trout"],"n":149}
 &btn=1&replace=1 {"lefts":[420],"heights":[26.65625],"ordered":true}
 &cols=1 {"lefts":[420],"heights":[80],"ordered":true}
 &dollar=many bought true shook Shampoo
-&hover=1 buy,confirm,done,,buy,confirm,done, {"open":null,"step":null,"bought":["Spoon"],"n":150} {"open":null,"step":null,"bought":["Spoon","Trout"],"n":149}
+&hover=1 confirm,done,,confirm,done, {"open":null,"step":null,"bought":["Spoon"],"n":150} {"open":null,"step":null,"bought":["Spoon","Trout"],"n":149}
 &hover=1 {"lefts":[420],"heights":[26.65625],"ordered":true}
 &n=1 {"lefts":[420],"heights":[40],"ordered":true}
 &n=2 {"lefts":[420],"heights":[40],"ordered":true}
@@ -12,7 +12,7 @@
 TornW3B down 0,30,Could not reach TornW3B, trying again soon
 add tab marks 0
 bad entry kept out +$299 yes "+$299" true
-base buy,confirm,done,,buy,confirm,done, {"open":null,"step":null,"bought":["Spoon"],"n":150} {"open":null,"step":null,"bought":["Spoon","Trout"],"n":149}
+base confirm,done,,confirm,done, {"open":null,"step":null,"bought":["Spoon"],"n":150} {"open":null,"step":null,"bought":["Spoon","Trout"],"n":149}
 base {"lefts":[420],"heights":[26.65625],"ordered":true}
 bought from the same spot &dollar=many true
 bought from the same spot &n=30&dollar=1 true
@@ -24,8 +24,8 @@ cleared {"first":"Boob Tube","on":"Sort by name, now ascending","presses":3,"tor
 closed  null
 closed &cols=1 null
 closed &mute=1 null
-columns line up: true press locked: null press open: buy
-columns line up: true press locked: null press open: buy
+columns line up: true press locked: null press open: confirm
+columns line up: true press locked: null press open: confirm
 confirm []
 confirm []
 confirm []
@@ -50,6 +50,11 @@ kept: two copies | 88 pictures false flips true
 light true
 list off, Torn bar height 33
 live {"box":false,"price":[768,768],"stock":[1076,1076],"stockLine":[16,16],"maxGap":"0.03","title":0}
+loss warning off: - "Buy 3 x Towel for $2475? Loss $12" Yes
+loss warning off: one Yes bought Microwave,Towel
+loss: 1 "Buy 5 x Microwave for $6875? Loss $70" Yes
+loss: one Yes bought nothing asked "You would lose $70. Buy 5 x Microwave for $6875?" I'm sure
+loss: two bought Microwave
 mute confirm "Buy 3 x Microwave for $4,125? Loss $42" | static | url("data:imag
 next bazaar true sorts pressed 0 moved true Easy flips
 no Torn bar: sort hidden true
@@ -104,6 +109,9 @@ scrolled 600 &dollar=many&cols=1 {"first":["Scrap Metal locked","Notepad locked"
 scrolled 600 &n=30&dollar=1 {"first":["Toothpaste open","Boob Tube open","Notepad"],"lockedAboveOpenRows":false,"gaps":false,"hit":"25/25"}
 scrolled {"lefts":[420],"heights":[26.65625],"ordered":true} head top 0
 search {"first":"Trout","on":"Sort by name, now ascending","presses":3,"torn":0,"rows":8,"search":"trout","focus":"INPUT"}
+shift buy
+shift buy
+shift buy
 short of money form  buy "" visible error:false | before Yes 0 shakes 1 row 1 left on 0
 short of money idle  idle "" visible error:false | before Yes 0 shakes 1 row 1 left on 0
 short of money odd  note "Boob Tube" visible error:false | before Yes 0 shakes 1 row 1 left on 0
