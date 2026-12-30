@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.3.0
+// @version      1.3.2
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -164,6 +164,11 @@
 [data-fgb-item=confirm] [data-fgb-part=act]:hover:not(:active){background-color:var(--fgb-pay-hover)!important}
 [data-fgb-item] [data-fgb-part=no]:hover{background-color:var(--fgb-press)!important}
 }
+
+/* A $1 listing that is not open to you: says so, and cannot be pressed by mistake */
+[data-fgb-item=idle][data-fgb-locked][data-fgb-locked] [data-fgb-part=act],[data-fgb-item=idle][data-fgb-locked][data-fgb-locked] [data-fgb-spot]::after{background:none!important;color:var(--fgb-muted)!important;cursor:default;pointer-events:none!important}
+[data-fgb-item=idle][data-fgb-locked] [data-fgb-spot]::after{content:"Locked"}
+[data-fgb-item=idle][data-fgb-locked] [data-fgb-part=name]{color:var(--fgb-muted)!important}
 
 [data-fgb-item][data-fgb-item=other]{overflow:visible!important;z-index:5;padding:0!important}
 [data-fgb-item=other]>*{min-height:78px!important;flex:1 1 auto;align-self:flex-start;background-color:var(--fgb-raised);color:var(--fgb-text)}
@@ -341,8 +346,17 @@
         return flip.sell === 'market' ? Math.floor(price * (100 - flip.fee) / 100) : price;
     }
 
-    function dollars(text){
-        return parseInt((String(text).match(/\$\s*([\d,]+)/)?.[1] ?? '').replace(/,/g, ''), 10);
+    // The price alone. Torn sets the discount right against it ("$7,500" then "9%"), so the pieces of
+    // text are kept apart: run together they read as $75,009.
+    function priceIn(el){
+        const pieces = [];
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()){
+            pieces.push(walker.currentNode.nodeValue);
+        }
+        const digits = pieces.join('|').match(/\$[\s|]*([\d,]+)/)?.[1] ?? '';
+        const whole = digits.includes(',') ? digits.match(/^\d{1,3}(?:,\d{3})+/)?.[0] ?? '' : digits;
+        return parseInt(whole.replace(/,/g, ''), 10);
     }
 
     function signed(amount){
@@ -881,16 +895,16 @@
     // Used only when Torn's own question cannot be read.
     function describePurchase(bought){
         const amount = parseInt(bought.input.value.replace(/\D/g, ''), 10);
-        const price = parseInt((bought.price.match(/\$([\d,]+)/)?.[1] ?? '').replace(/,/g, ''), 10);
         if (!(amount > 0)){
             return 'Buy ' + bought.name + '?';
         }
         return 'Buy ' + amount.toLocaleString('en-US') + ' x ' + bought.name
-            + (price > 0 ? ' for $' + (amount * price).toLocaleString('en-US') : '') + '?';
+            + (bought.price > 0 ? ' for $' + (amount * bought.price).toLocaleString('en-US') : '') + '?';
     }
 
     function clearShopItem(item){
         clearThumb(item);
+        setMark(item, 'data-fgb-locked', null);
         setMark(item, 'data-fgb-profit', null);
         setMark(item, 'data-fgb-flip', null);
         setMark(item, 'data-fgb-item', null);
@@ -902,6 +916,14 @@
 
     function shopLabel(el){
         return (el.textContent || el.value || '').replace(/\s+/g, ' ').trim();
+    }
+
+    // Torn's dollar sales: each $1 listing is open to a few players picked at random, and Torn marks
+    // it for everyone else.
+    const LOCKED = '[class*=isBlockedForBuying],[class*=lockContainer]';
+
+    function isLocked(item){
+        return item.matches(LOCKED) || item.querySelector(LOCKED) != null;
     }
 
     // Which step of buying an item is at, and the Torn button that moves it on. A step this does
@@ -934,7 +956,7 @@
         }
         let panel = Array.from(item.querySelectorAll('[class*=controlPanelButton]'));
         let cart = panel.find(function(el){ return /buy/i.test(el.getAttribute('aria-label') ?? ''); }) ?? (panel.length > 1 ? panel[panel.length - 1] : null);
-        return { name: 'idle', act: cart, label: 'Buy' };
+        return { name: 'idle', act: cart, label: isLocked(item) ? 'Locked' : 'Buy', locked: isLocked(item) };
     }
 
     function layoutShopItem(item){
@@ -1004,16 +1026,21 @@
             }
             let stock = amount != null ? shopLabel(amount).match(/^\(?\s*([\d,]+)\s*in stock\s*\)?$/i) : null;
             mark(amount, 'data-fgb-stock', stock != null ? stock[1] : null);
-            let cost = price != null ? dollars(shopLabel(price)) : NaN;
+            let cost = price != null ? priceIn(price) : NaN;
             let profit = name != null ? profitOn(shopLabel(name), cost) : null;
-            if (profit != null){
+            if (step.locked){
+                // Not for sale to you, so there is no profit to show.
+                profitText = flip.show && hasValues() ? '\u2013' : null;
+                grade = 'loss';
+            } else if (profit != null){
                 // One on the list, all of them once you have chosen how many.
                 let count = amountIn(step.input ?? { value: '1' });
                 profitText = step.name === 'buy' ? outcome(profit * count) : signed(profit);
                 grade = flipGrade(profit, cost);
             } else if (step.name === 'idle' && flip.show && hasValues()){
                 profitText = '\u2013';
-                grade = 'loss';
+                // Open to you at $1: worth having even when nobody knows its value.
+                grade = cost === 1 ? 'yes' : 'loss';
             }
             if (step.name === 'buy'){
                 // Torn puts the running total in with the stock.
@@ -1021,7 +1048,7 @@
                 mark(total, 'data-fgb', 'total');
                 mark(amount, 'data-fgb-total', total != null ? '1' : null);
                 if (name != null){
-                    lastPurchase = { name: shopLabel(name), price: price != null ? shopLabel(price) : '', input: step.input };
+                    lastPurchase = { name: shopLabel(name), price: cost, input: step.input };
                     purchases.set(item, lastPurchase);
                 }
                 thumbName = pic == null && name != null ? shopLabel(name) : null;
@@ -1110,7 +1137,7 @@
             // Torn may swap the whole row, so fall back on the last purchase if its name is in the question.
             let buying = bought ?? (lastPurchase != null && msg.includes(lastPurchase.name) ? lastPurchase : null);
             if (step.name === 'confirm' && buying != null && msg !== ''){
-                let each = profitOn(buying.name, dollars(buying.price));
+                let each = profitOn(buying.name, buying.price);
                 if (each != null && amountIn(buying.input) > 0){
                     let total = each * amountIn(buying.input);
                     msg += ' ' + outcome(total);
@@ -1159,6 +1186,7 @@
         } else {
             clearThumb(item);
         }
+        setMark(item, 'data-fgb-locked', step.locked ? '1' : null);
         setMark(item, 'data-fgb-profit', profitText);
         setMark(item, 'data-fgb-flip', grade);
         setMark(item, 'data-fgb-msg', msg);
