@@ -1,15 +1,15 @@
 const {chromium}=require('playwright');const fs=require('fs');const S=__dirname;
 const js=fs.readFileSync(S+'/../freaky-good-bazaar-list.user.js','utf8');const html=fs.readFileSync(S+'/bazaar-mock.html','utf8');
 (async()=>{const b=await chromium.launch();
-const go=async(q)=>{const p=await b.newPage({viewport:{width:1300,height:700}});p.setDefaultTimeout(3000);p.on('pageerror',e=>console.log('ERR',q,e.message));
+const go=async(q,vp)=>{const p=await b.newPage({viewport:{width:1300,height:700}});p.setDefaultTimeout(3000);p.on('pageerror',e=>console.log('ERR',q,e.message));
  await p.route('**/*',r=>r.request().url().includes('bazaar.php')?r.fulfill({contentType:'text/html',body:html}):r.abort());
 
- await p.goto('https://www.torn.com/bazaar.php?userId=1'+q+'#/');await p.addScriptTag({content:js});await p.waitForTimeout(400);
+ if(vp)await p.setViewportSize(vp);await p.goto('https://www.torn.com/bazaar.php?userId=1'+q+'#/');await p.addScriptTag({content:js});await p.waitForTimeout(400);
 return p};
 const cols=p=>p.evaluate(()=>{const r=[...document.querySelectorAll('.item___G')].map(e=>e.getBoundingClientRect());return {lefts:[...new Set(r.map(x=>x.left))],heights:[...new Set(r.map(x=>x.height))],ordered:r.every((x,i)=>!i||x.top>=r[i-1].bottom-1&&x.top-r[i-1].bottom<4)}});
 await Promise.all(['','&hover=1','&btn=1&replace=1'].map(async(q,i)=>{const p=await go(q);console.log(q||'base',JSON.stringify(await cols(p)));
  if(!i)await p.screenshot({path:S+'/1.png'});
- const x=1150,y=90+26*13+15; // fixed mouse spot
+ const x=1150,y=await p.evaluate(()=>document.querySelector('.item___G').getBoundingClientRect().top)+26.33*13+13; // fixed mouse spot
  const steps=[];const hit=async()=>{await p.mouse.move(x,y);await p.waitForTimeout(80);await p.mouse.down();await p.mouse.up();await p.waitForTimeout(450);steps.push((await p.evaluate(()=>window.S())).step)};
  for(let k=0;k<4;k++){await hit();if(!i)await p.screenshot({path:S+'/s'+k+'.png',clip:{x:410,y:300,width:800,height:140}})}
  const c1=await p.evaluate(()=>window.S());for(let k=0;k<4;k++)await hit();console.log(q||'base',steps.join(),JSON.stringify(c1),JSON.stringify(await p.evaluate(()=>window.S())));
@@ -21,18 +21,18 @@ await Promise.all(['','&hover=1','&btn=1&replace=1'].map(async(q,i)=>{const p=aw
  await p.evaluate(()=>scrollTo(0,1500));await p.waitForTimeout(200);console.log('scrolled',JSON.stringify(await cols(p)),'head top',await p.evaluate(()=>document.querySelector('.fgb-shop-head').getBoundingClientRect().top));
  await p.evaluate(()=>scrollTo(0,99999));await p.waitForTimeout(200);console.log('end',JSON.stringify(await cols(p)));await p.evaluate(()=>scrollTo(0,0));
  await p.click('.fgb-shop-pictures');await p.waitForTimeout(150);await p.mouse.move(5,5);await p.screenshot({path:S+'/2.png'});
- await p.click('text=List view');await p.waitForTimeout(150);console.log('off',JSON.stringify(await cols(p)),await p.evaluate(()=>document.querySelectorAll('[data-fgb],[data-fgb-item],[data-fgb-part],[data-fgb-group]').length));await p.screenshot({path:S+'/3.png'});
+ await p.click('[aria-label="List view"]');await p.waitForTimeout(150);console.log('off',JSON.stringify(await cols(p)),await p.evaluate(()=>document.querySelectorAll('[data-fgb],[data-fgb-item],[data-fgb-part],[data-fgb-group]').length));await p.screenshot({path:S+'/3.png'});
  // loop check
- await p.click('text=List view');const m=await p.evaluate(()=>new Promise(r=>{let n=0;new MutationObserver(x=>n+=x.length).observe(document.querySelector('#bazaarRoot'),{attributes:true,subtree:true,childList:true});setTimeout(()=>r(n),500)}));console.log('idle mutations',m);
+ await p.click('[aria-label="List view"]');const m=await p.evaluate(()=>new Promise(r=>{let n=0;new MutationObserver(x=>n+=x.length).observe(document.querySelector('#bazaarRoot'),{attributes:true,subtree:true,childList:true});setTimeout(()=>r(n),500)}));console.log('idle mutations',m);
 }));
 for(const q of ['&n=1','&n=2','&cols=1','&n=4']){const p=await go(q);console.log(q,JSON.stringify(await cols(p)))}
 // problems seen on live Torn
 {const p=await go('&mute=1');
  console.log('live',JSON.stringify(await p.evaluate(()=>{const L=e=>Math.round(e.getBoundingClientRect().left);const row=document.querySelector('.item___G');const h=document.querySelectorAll('.fgb-shop-head span');const R=[...document.querySelectorAll('.item___G')].map(e=>e.getBoundingClientRect());
   const text=e=>{const r=document.createRange();r.selectNodeContents(e);return Math.round(r.getBoundingClientRect().left)};
-  return {box:[...document.querySelectorAll('canvas')].some(e=>e.offsetWidth>0),price:[L(h[1]),text(row.querySelector('.price___d'))],stock:[L(h[2]),text(row.querySelector('.amount___K'))],maxGap:Math.max(...R.slice(1).map((r,i)=>r.top-R[i].bottom)).toFixed(2),sort:document.querySelector('.fgb-shop-sort').textContent,title:document.querySelector('.title___T').offsetHeight}})));
+  return {box:[...document.querySelectorAll('canvas')].some(e=>e.offsetWidth>0),price:[L(h[1]),text(row.querySelector('.price___d'))],stock:[h[2],row.querySelector('.amount___K')].map(e=>Math.round(e.getBoundingClientRect().right)),stockLine:['.price___d','.amount___K'].map(q=>row.querySelector(q).offsetHeight),maxGap:Math.max(...R.slice(1).map((r,i)=>r.top-R[i].bottom)).toFixed(2),title:document.querySelector('.title___T').offsetHeight}})));
  const it=()=>p.locator('.item___G').nth(4);
- await p.evaluate(()=>set(5,'buy'));await p.waitForTimeout(100);console.log('total',await p.evaluate(()=>{const t=document.querySelector('[data-fgb=total]'),a=t.closest('[data-fgb-part=amount]');return t.textContent+' one line '+(a.offsetHeight<=16)}));
+ await p.evaluate(()=>set(5,'buy'));await p.waitForTimeout(100);console.log('total',await p.evaluate(()=>{const t=document.querySelector('[data-fgb=total]'),a=t.closest('[data-fgb-part=amount]');return t.textContent+' one line '+(a.offsetHeight<=20)}));
  await p.screenshot({path:S+'/buy.png',clip:{x:410,y:0,width:800,height:300}});
  await p.fill('.buyAmountInput___i','3');await p.evaluate(()=>set(5,'confirm'));await p.waitForTimeout(500);
  console.log('mute confirm',await it().evaluate(e=>[getComputedStyle(e,'::before').content,getComputedStyle(e,'::before').position,getComputedStyle(e,'::after').backgroundImage.slice(0,14)].join(' | ')));
@@ -40,5 +40,21 @@ for(const q of ['&n=1','&n=2','&cols=1','&n=4']){const p=await go(q);console.log
  // rows Torn draws inside an animation frame must be laid out before that frame is painted
  console.log('flash',await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>{for(const k in kept)delete kept[k];set(null,null);Promise.resolve().then(()=>Promise.resolve()).then(()=>r([...document.querySelectorAll('.item___G')].filter(e=>!e.dataset.fgbItem).length))}))));
 }
+// sorting and searching through Torn's own bar
+{const p=await go('');const st=()=>p.evaluate(()=>({first:document.querySelector('.item___G .name___B')?.textContent,on:document.querySelector('.fgb-shop-sort [aria-pressed=true]')?.getAttribute('aria-label'),presses,torn:document.querySelector('.bar___T').offsetHeight,rows:document.querySelectorAll('.item___G').length,search:document.querySelector('.fgb-shop-search input').value,focus:document.activeElement.tagName}));
+ console.log('sort',JSON.stringify(await st()));
+ for(const w of ['Cost','Cost','Name']){await p.click('.fgb-shop-sort [data-word='+w+']');await p.waitForTimeout(80);console.log('sort '+w,JSON.stringify(await st()))}
+ await p.click('.fgb-shop-search');await p.keyboard.type('trout');await p.waitForTimeout(80);console.log('search',JSON.stringify(await st()));
+ await p.keyboard.type('zzz');await p.waitForTimeout(80);console.log('no match',JSON.stringify(await st()));
+ await p.keyboard.press('Escape');await p.waitForTimeout(80);console.log('cleared',JSON.stringify(await st()));
+ await p.click('[aria-label="List view"]');await p.waitForTimeout(80);console.log('list off, Torn bar height',(await st()).torn)}
+{const p=await go('&nobar=1');console.log('no Torn bar: sort hidden',await p.evaluate(()=>document.querySelector('.fgb-shop-sort').hidden&&document.querySelector('.title___T').offsetHeight>0))}
+{const p=await go('&light=1');console.log('light',await p.evaluate(()=>document.documentElement.hasAttribute('data-fgb-light')));await p.screenshot({path:S+'/light.png'})}
+// phones and Torn PDA
+for(const [w,c] of [[390,1],[390,2],[360,1],[390,3]]){const p=await go('&cols='+c,{width:w,height:740});
+ const m=()=>p.evaluate(()=>{const over=[...document.querySelectorAll('.item___G')].slice(0,8).flatMap(e=>{const v=[...e.querySelectorAll('[data-fgb-part],[data-fgb=leaf]')].map(x=>[x,x.getBoundingClientRect()]).filter(x=>x[1].width&&x[1].height);const o=[];v.forEach(([a,A],i)=>v.slice(i+1).forEach(([b,B])=>{if(!a.contains(b)&&!b.contains(a)&&A.left<B.right-1&&B.left<A.right-1&&A.top<B.bottom-1&&B.top<A.bottom-1)o.push(a.className+'/'+b.className)}));return o});
+  const a=document.querySelector('[data-fgb-part=act]')?.getBoundingClientRect();return {marked:document.querySelectorAll('[data-fgb-item]').length>0,side:document.documentElement.scrollWidth>innerWidth,overlaps:[...new Set(over)],act:a&&[Math.round(a.left),Math.round(a.width),Math.round(a.height)]}});
+ console.log('phone',w,c,JSON.stringify(await m()));await p.screenshot({path:S+`/phone-${w}-${c}.png`});if(c===3)continue;if(c===1){await p.evaluate(()=>scrollTo(0,1000));await p.waitForTimeout(100);await p.screenshot({path:S+`/phone-${w}-weapon.png`});await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(100)}
+ for(const st of ['buy','confirm']){await p.evaluate(s=>set(3,s),st);await p.waitForTimeout(450);console.log(' '+st,JSON.stringify((await m()).overlaps));await p.screenshot({path:S+`/phone-${w}-${c}-${st}.png`})}}
 const p=await go('');await p.evaluate(()=>{location.hash='#/add'});await p.waitForTimeout(300);console.log('add tab marks',await p.evaluate(()=>document.querySelectorAll('[data-fgb-item],.fgb-shop-bar,.fgb-shop-head').length));
 await b.close()})()

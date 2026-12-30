@@ -3,12 +3,14 @@
 A Tampermonkey / Violentmonkey userscript for [Torn](https://www.torn.com) that makes other players' bazaars easier to buy from.
 
 - **One list**: one line per item, top to bottom, with Item, Price and Stock headings that stay in view.
-- **Pictures on or off**: the switches sit above the list. **List view** brings back Torn's own layout.
+- **One toolbar**: sorting, search and the view switches share one line above the list, in place of Torn's own bar. Press a sort again to reverse it, if Torn does.
+- **Pictures on or off**: the picture button hides or shows them. **List view** off brings back Torn's own layout and sort bar.
+- **Phones and Torn PDA**: each item takes two lines, with buttons sized for a thumb. Follows Torn's light and dark modes.
 - **Same-spot buying**: Buy, Yes and Done land in the same place on the row, so you can buy without moving your mouse. Yes is orange and appears a moment late, so a double-click on Buy cannot purchase.
 
-Every click is yours. The script never clicks for you, sends no requests and needs no API key.
+Every click is yours. The script never buys for you, sends no requests and needs no API key. Pressing a sort button or typing in the search box is passed on to Torn's own, once for each press.
 
-**Status:** 1.0.0 was used on live Torn, and buying worked. 1.1.0 fixes the layout problems seen there, but has only been tested on the mock page so far. Try it on a cheap item first.
+**Status:** 1.0.0 was used on live Torn, and buying worked. 1.1.0 fixed the layout problems seen there and 1.2.0 redesigned the toolbar, list and phone layout, but both have only been tested on the mock page so far. Try it on a cheap item first.
 
 ## Install
 
@@ -17,7 +19,7 @@ Create a new script in Tampermonkey, paste in all of `freaky-good-bazaar-list.us
 ## Notes for development
 
 - A buying step the script does not recognise is shown as Torn draws it. The Yes/No and "You bought" steps were built from a screen recording, so check those first if something looks off. In the live recording Torn went straight from the loading dots to the next item, with no "You bought" step.
-- There is no search or sorting: Torn only loads the items near where you have scrolled, so a filter here would miss the rest.
+- Sorting and search go through Torn's own controls, because Torn only loads the items near where you have scrolled. They are found by their words; if they cannot be found, Torn's bar stays visible and the script shows none of its own.
 - Test: `node test/run.js` (needs Playwright). It runs the script on `test/bazaar-mock.html` and saves screenshots in `test/`.
 
 ## Credits
