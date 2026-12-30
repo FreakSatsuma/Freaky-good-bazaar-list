@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.6.5
+// @version      1.7.0
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -93,7 +93,8 @@
 /* Shown while Easy flips is on but the bazaar is not sorted for it yet */
 .fgb-shop-more{all:unset;box-sizing:border-box;display:block;width:100%;height:40px;padding:0 16px;border-top:1px solid var(--fgb-line);background:var(--fgb-go);color:#fff;font:500 13px/39px var(--fgb-font);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .fgb-shop-more[hidden]{display:none!important}
-.fgb-shop-more:active{background:var(--fgb-go-hover)}
+.fgb-shop-more:disabled{background:var(--fgb-raised);color:var(--fgb-second);cursor:default}
+.fgb-shop-more:active:not(:disabled){background:var(--fgb-go-hover)}
 .fgb-shop-more:focus-visible{outline:2px solid #fff;outline-offset:-4px}
 .fgb-shop-head{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:12px;box-sizing:border-box;height:28px;padding:0 128px 0 8px;border-top:1px solid var(--fgb-line);border-bottom:1px solid var(--fgb-line);background:var(--fgb-card);color:var(--fgb-muted);font:400 12px/16px var(--fgb-font)}
 .fgb-shop-head span{flex:0 0 144px}
@@ -142,6 +143,7 @@
 [data-fgb-item] [data-fgb-part=input]{order:6;width:64px!important;height:calc(var(--fgb-h) - 5px)!important;max-height:40px!important;border:0!important;border-radius:6px!important;background:var(--fgb-page)!important;color:var(--fgb-text)!important;font-size:13px!important;text-align:center!important}
 [data-fgb-item] [data-fgb-part=input]:focus-visible{outline:2px solid var(--fgb-focus)!important;outline-offset:-2px}
 [data-fgb-item] [data-fgb-part=close]{order:7}
+[data-fgb-item] [data-fgb-part=max]{order:5}
 [data-fgb-item] [data-fgb=leaf][class*=controlPanelButton]{display:flex!important;align-items:center;justify-content:center;width:24px!important;height:100%!important;background:none!important;border:0!important}
 
 /* Buy, Yes and Done: the same box each time. The border is see-through but still clickable, so
@@ -164,7 +166,7 @@
 [data-fgb-item] [data-fgb-part=no]{order:8;display:flex!important;align-items:center;justify-content:center;width:56px!important;height:100%!important;border:2px solid transparent!important;border-radius:8px!important;color:var(--fgb-text)!important;font-size:13px!important;background:var(--fgb-raised) padding-box!important}
 /* Hover only where there is a mouse, or it sticks after a tap */
 @media (hover:hover){
-.fgb-shop-more:hover{background:var(--fgb-go-hover)}
+.fgb-shop-more:hover:not(:disabled){background:var(--fgb-go-hover)}
 .fgb-shop-bar button:hover{background:var(--fgb-raised);color:var(--fgb-text)}
 [data-fgb-item=idle]:hover{background:var(--fgb-hover)!important}
 [data-fgb-item=idle]:hover [data-fgb-part=act]:not(:active),[data-fgb-item=idle]:hover [data-fgb-spot]::after{background-color:var(--fgb-go)!important;color:#fff!important}
@@ -259,6 +261,21 @@
 [data-fgb-narrow] [data-fgb-item=buy][data-fgb-profit]::before{grid-area:4/1/5/2}
 [data-fgb-narrow]:not([data-fgb-tall]) [data-fgb-item=buy][data-fgb-profit]::before{grid-area:3/1/4/2;justify-self:end;max-width:55%}
 [data-fgb-narrow]:not([data-fgb-tall]) [data-fgb-item=buy][data-fgb-profit] [data-fgb=total]::before{content:none}
+/* Phone rows with the amount box out: the name across the top; price, profit and stock under it */
+[data-fgb-narrow] [data-fgb-item=idle][data-fgb-form]{grid-template-columns:auto auto minmax(0,1fr) auto 48px 72px;grid-template-rows:minmax(0,1fr) auto auto auto auto minmax(0,1fr)}
+[data-fgb-narrow] [data-fgb-form] [data-fgb-part=name]{grid-area:2/2/3/6}
+[data-fgb-narrow] [data-fgb-form] [data-fgb-part=price]{grid-area:3/2/4/4;overflow:hidden!important}
+[data-fgb-narrow] [data-fgb-item=idle][data-fgb-form][data-fgb-profit]::before{grid-area:4/2/5/4}
+[data-fgb-narrow] [data-fgb-form] [data-fgb-part=amount]{grid-area:5/2/6/3}
+[data-fgb-narrow] [data-fgb-form] [data-fgb-part=stats]{grid-area:5/3/6/5;overflow:hidden!important}
+[data-fgb-narrow] [data-fgb-item=idle][data-fgb-form] [data-fgb-stock]::after{content:"x" attr(data-fgb-stock)}
+[data-fgb-narrow] [data-fgb-form] [data-fgb-part=max]{grid-area:3/4/6/5;align-self:center;min-width:40px!important;padding:8px 4px!important;font-size:11px!important;text-align:center;cursor:pointer}
+[data-fgb-narrow] [data-fgb-form] [data-fgb-part=input]{grid-area:3/5/6/6;align-self:center;width:48px!important;height:36px!important}
+[data-fgb-narrow] [data-fgb-item=idle][data-fgb-form] [data-fgb-part=act]{width:72px!important;flex-basis:72px!important}
+/* Torn's info button, if there is one, sits unseen over the picture, which is where a thumb goes */
+[data-fgb-narrow] [data-fgb-form] [data-fgb=leaf][class*=controlPanelButton]{grid-area:1/1/7/2;width:100%!important;opacity:0!important}
+/* No sort buttons or search of our own up here: flips on the left, views on the right */
+[data-fgb-narrow] .fgb-shop-bar[data-fgb-bare] .fgb-shop-flips{order:0}
 [data-fgb-tall] [data-fgb-item][data-fgb-msg]::before{-webkit-line-clamp:4}
 [data-fgb-tall] [data-fgb-item] [data-fgb-part=pic]{width:56px!important}
 /* Tall rows: the button looks smaller than the area that can be pressed */
@@ -623,7 +640,7 @@
                 button.type = 'button';
                 button.dataset.solid = '';
                 button.dataset.remove = name;
-                button.title = 'Remove';
+                setTip(button, 'Remove');
                 button.textContent = titled(name) + ' ' + flip.items[name] + '%  \u00d7';
                 button.setAttribute('aria-label', 'Remove own price for ' + name);
                 return button;
@@ -641,6 +658,13 @@
         }
     }
 
+    // Torn turns titles into bubbles, and on a touch screen those stay up after a tap.
+    function setTip(el, text){
+        if (window.matchMedia('(hover:hover)').matches){
+            el.title = text;
+        }
+    }
+
     function icon(name){
         return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + '</svg>';
     }
@@ -648,7 +672,7 @@
     function buildToggle(name, label, isOn, setOn){
         const button = document.createElement('button');
         button.type = 'button';
-        button.title = label;
+        setTip(button, label);
         button.setAttribute('aria-label', label);
         button.innerHTML = icon(name) + '<b>' + label + '</b>';
         const show = function(){ button.setAttribute('aria-pressed', String(isOn())); };
@@ -696,10 +720,17 @@
         const sorts = [];
         Array.from(side.querySelectorAll('*')).forEach(function(el){
             const word = sortWord(el);
-            if (word == null || (el.tagName !== 'OPTION' && el.getClientRects().length === 0) || sorts.some(function(sort){ return sort.word === word; })){
+            if (word == null){
                 return;
             }
-            sorts.push({ word: word, el: el });
+            // What is on show comes first. Phones have a closed Sort by menu instead: its choices count too.
+            const seen = sorts.findIndex(function(sort){ return sort.word === word; });
+            const shown = el.getClientRects().length > 0;
+            if (seen < 0){
+                sorts.push({ word: word, el: el, shown: shown });
+            } else if (shown && !sorts[seen].shown){
+                sorts[seen] = { word: word, el: el, shown: shown };
+            }
         });
         if (sorts.length < 3){
             return null;
@@ -783,7 +814,7 @@
         flips.type = 'button';
         flips.className = 'fgb-shop-flips';
         flips.textContent = 'Easy flips';
-        flips.title = 'Pawn Hub first if you use it, then best returns, with everything that is not an easy flip dimmed';
+        setTip(flips, 'Pawn Hub first if you use it, then best returns, with everything that is not an easy flip dimmed');
         flips.addEventListener('click', pressFlips);
         bar.append(flips, sort, search, views);
         return bar;
@@ -798,7 +829,7 @@
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.dataset.word = word;
-                button.title = 'Sort by ' + word.toLowerCase();
+                setTip(button, 'Sort by ' + word.toLowerCase());
                 button.textContent = word;
                 return button;
             }));
@@ -871,7 +902,15 @@
         if (flips.getAttribute('aria-pressed') !== String(flipsOn())){
             flips.setAttribute('aria-pressed', String(flipsOn()));
         }
-        more.hidden = !(showColumns && flipsOn() && canSortFlips());
+        // Torn's menu could not be taken over, so say what to choose in it.
+        const byHand = torn == null && title != null && !/ordered by delta/i.test(shopLabel(title));
+        const moreText = byHand ? 'Choose Delta under Sort by to bring up more flips' : 'Sort flips to bring up the ones further down';
+        if (more.textContent !== moreText){
+            more.textContent = moreText;
+        }
+        more.disabled = byHand;
+        more.hidden = !(showColumns && flipsOn() && (byHand || canSortFlips()));
+        setMark(bar, 'data-fgb-bare', replace ? null : '1');
         settings.hidden = !(showColumns && settingsOpen);
         updateSettings();
     }
@@ -1110,6 +1149,7 @@
         markOpen(item, false);
         ranks.delete(item);
         clearThumb(item);
+        setMark(item, 'data-fgb-form', null);
         setMark(item, 'data-fgb-locked', null);
         setMark(item, 'data-fgb-profit', null);
         setMark(item, 'data-fgb-flip', null);
@@ -1190,10 +1230,18 @@
         let input = item.querySelector('[class*=buyAmountInput]');
         if (input != null){
             let buy = item.querySelector('button[class*=buy_]') ?? word('buy');
-            return buy != null ? { name: 'buy', act: buy, label: 'Buy', input: input, close: close } : null;
+            if (buy == null){
+                return null;
+            }
+            // Phones and Torn PDA: every row has its amount box and Buy out all the time. That is the plain
+            // row, not a purchase under way, which always has something to close it.
+            if (close == null && item.querySelector('[class*=price__]') != null){
+                return { name: 'idle', act: buy, label: isLocked(item) ? 'Locked' : 'Buy', locked: isLocked(item), input: input, max: word('max') ?? word('fill max') };
+            }
+            return { name: 'buy', act: buy, label: 'Buy', input: input, close: close };
         }
         if (/you bought/i.test(item.textContent)){
-            return close != null ? { name: 'done', act: close, label: 'Done' } : null;
+            return { name: 'done', act: close, label: 'Done' };
         }
         // Torn's answer when something went wrong: only words, and perhaps a way to close them.
         let short = SHORT.test(item.textContent);
@@ -1243,6 +1291,8 @@
             part(step.close, 'close');
         }
         part(step.input, 'input');
+        part(step.max, 'max');
+        let isForm = step.name === 'idle' && step.input != null;
 
         // While a purchase is open, the normal row can still be sitting underneath it.
         if (step.name !== 'idle'){
@@ -1281,7 +1331,7 @@
             let stock = amount != null ? shopLabel(amount).match(/^\(?\s*([\d,]+)\s*in stock\s*\)?$/i) : null;
             mark(amount, 'data-fgb-stock', stock != null ? stock[1] : null);
             // Torn went back to the plain row, or kept the form open, without the money: say so here.
-            if (name != null && (step.name === 'buy' ? SHORT.test(item.textContent) : isShortFor(item, shopLabel(name)))){
+            if (name != null && (step.input != null && SHORT.test(item.textContent) || isShortFor(item, shopLabel(name)))){
                 shake(item, shopLabel(name));
             }
             let cost = price != null ? priceIn(price) : NaN;
@@ -1299,8 +1349,9 @@
                 grade = 'loss';
             } else if (profit != null && profit.each != null){
                 // One on the list, all of them once you have chosen how many.
-                let count = amountIn(step.input ?? { value: '1' });
-                profitText = step.name === 'buy' ? outcome(profit.each * count) + (profit.pawn ? ' at Pawn Hub' : '') : (profit.pawn ? 'PH ' : '') + signed(profit.each);
+                let count = step.input != null ? amountIn(step.input) : 1;
+                profitText = step.name === 'buy' ? outcome(profit.each * count) + (profit.pawn ? ' at Pawn Hub' : '')
+                    : (profit.pawn ? 'PH ' : '') + signed(profit.each * Math.max(count, 1)) + (count > 1 ? ' for ' + count.toLocaleString('en-US') : '');
                 // Pawn Hub is a sure sale and an open $1 listing a bargain: any profit is an easy flip, whatever the minimums say.
                 grade = (profit.pawn || isOpen) && profit.each > 0 ? 'yes' : flipGrade(profit.each, cost);
             } else if (step.name === 'idle' && hasPrices()){
@@ -1318,6 +1369,8 @@
                     purchases.set(item, lastPurchase);
                 }
                 thumbName = pic == null && name != null ? shopLabel(name) : null;
+            } else if (isForm && name != null){
+                purchases.set(item, { name: shopLabel(name), price: cost, input: step.input });
             } else {
                 purchases.delete(item);
             }
@@ -1462,6 +1515,7 @@
         } else {
             ranks.delete(item);
         }
+        setMark(item, 'data-fgb-form', isForm ? '1' : null);
         setMark(item, 'data-fgb-locked', step.locked ? '1' : null);
         setMark(item, 'data-fgb-profit', profitText);
         setMark(item, 'data-fgb-flip', grade);
@@ -1485,8 +1539,12 @@
         { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
     // Only watches: Torn still gets the press, and still decides.
     document.addEventListener('click', function(event){
-        const item = event.target.closest?.('[data-fgb-item=confirm]');
-        if (item == null || event.target.closest('[data-fgb-part=act]') == null){
+        const item = event.target.closest?.('[data-fgb-part=act]')?.closest('[data-fgb-item]');
+        const step = item?.getAttribute('data-fgb-item');
+        if (step === 'idle' && purchases.has(item)){
+            lastPurchase = purchases.get(item);
+        }
+        if (step !== 'confirm'){
             return;
         }
         const bought = purchases.get(item) ?? (lastPurchase != null && item.getAttribute('data-fgb-msg').includes(lastPurchase.name) ? lastPurchase : null);

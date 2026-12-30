@@ -16,7 +16,7 @@ A Tampermonkey / Violentmonkey userscript for [Torn](https://www.torn.com) that 
 
 Every click is yours. The script never buys for you, sends Torn no requests of its own and needs no API key. Pressing a sort button or typing in the search box is passed on to Torn's own, once for each press.
 
-**Status:** 1.0.0 was used on live Torn, and buying worked. 1.2.0's toolbar and list have been seen working there too. So have 1.2.2's fixes for the black boxes and jumping weapon rows. 1.2.3's hover highlight, 1.3's profit, settings and $1 handling, 1.4.0's shake, 1.5's Pawn Hub prices, 1.6.4's Sort flips button, and the phone layout have only been tested on the mock page so far. 1.6.5's fixes have not been run in a browser yet. Try it on a cheap item first.
+**Status:** 1.0.0 was used on live Torn, and buying worked. 1.2.0's toolbar and list have been seen working there too. So have 1.2.2's fixes for the black boxes and jumping weapon rows. 1.2.3's hover highlight, 1.3's profit, settings and $1 handling, 1.4.0's shake, 1.5's Pawn Hub prices, 1.6.4's Sort flips button, and 1.7.0's phone layout, rebuilt from a Torn PDA screenshot, have only been tested on the mock page so far. Try it on a cheap item first.
 
 ## What it downloads
 
@@ -34,6 +34,7 @@ Create a new script in Tampermonkey, paste in all of `freaky-good-bazaar-list.us
 - Sorting and search go through Torn's own controls, because Torn only loads the items near where you have scrolled. They are found by their words; if they cannot be found, Torn's bar stays visible and the script shows none of its own.
 - Torn sets the discount right against the price with no space ("$7,500" then "9%"). Read prices with `priceIn`, never from the row's joined text.
 - Torn puts each row in a wrapper and only places the wrapper, so a row's `offsetTop` is always 0. Measure rows with `getBoundingClientRect`.
+- On phones and in Torn PDA every row has its amount box and Buy out all the time, and sorting is a Sort by menu. A row like that is a plain row; a purchase under way always has something to close it.
 - Test: `node test/run.js` (needs Playwright). It says PASS, or FAIL with what changed; `--update` saves the new results as correct. It runs the script on `test/bazaar-mock.html` and saves screenshots in `test/`.
 
 ## Credits
