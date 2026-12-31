@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.7.4
+// @version      1.8.0
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -98,10 +98,10 @@
 .fgb-shop-more:active{background:var(--fgb-go-hover)}
 .fgb-shop-more:focus-visible{outline:2px solid #fff;outline-offset:-4px}
 .fgb-shop-head{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:12px;box-sizing:border-box;height:28px;padding:0 128px 0 8px;border-top:1px solid var(--fgb-line);border-bottom:1px solid var(--fgb-line);background:var(--fgb-card);color:var(--fgb-muted);font:400 12px/16px var(--fgb-font)}
-.fgb-shop-head span{flex:0 0 144px}
+.fgb-shop-head span{flex:0 0 136px}
 .fgb-shop-head span:first-child{flex:1 1 0}
-.fgb-shop-head span:last-child{flex-basis:44px;text-align:right}
-.fgb-shop-head .fgb-shop-head-profit{flex-basis:96px;text-align:right}
+.fgb-shop-head span:last-child{flex-basis:82px}
+.fgb-shop-head .fgb-shop-head-profit{flex-basis:92px;text-align:right}
 :root:not([data-fgb-profits]) .fgb-shop-head-profit{display:none}
 [data-fgb-list]{margin-top:0!important;background:var(--fgb-card)!important}
 [data-fgb-title],[data-fgb-torn-bar]{display:none!important}
@@ -128,12 +128,20 @@
 [data-fgb-pictures=off] [data-fgb-part=pic]{display:none!important}
 [data-fgb-item] [data-fgb-part=name]{order:1;flex:1 1 0!important;overflow:hidden!important;text-overflow:ellipsis;text-align:left!important;color:var(--fgb-text)!important;font-size:13px!important;font-weight:500!important}
 [data-fgb-item] [data-fgb-part=stats]{order:2;display:flex!important;align-items:center;gap:10px;color:var(--fgb-second)!important;font-size:12px!important;font-variant-numeric:tabular-nums}
-[data-fgb-item] [data-fgb-part=price]{order:3;width:144px!important;text-align:left!important;justify-content:flex-start!important;font-size:13px!important;font-variant-numeric:tabular-nums}
+[data-fgb-item] [data-fgb-part=price]{order:3;width:136px!important;text-align:left!important;justify-content:flex-start!important;font-size:13px!important;font-variant-numeric:tabular-nums}
 [data-fgb-item] [data-fgb-part=amount]{order:4;width:44px!important;text-align:right!important;color:var(--fgb-second)!important;font-variant-numeric:tabular-nums}
+/* How many to buy: a box of ours on each row, then how many there are. A single one needs no box */
+[data-fgb-item=idle] [data-fgb-part=amount]{order:6;width:82px!important;padding-left:19px!important}
+[data-fgb-item=idle][data-fgb-many] [data-fgb-part=amount]{width:30px!important;margin-left:-8px!important;padding-left:0!important}
+[data-fgb-item] [data-fgb-part=many]{all:unset;box-sizing:border-box!important;order:5;flex:0 0 48px!important;width:48px!important;height:calc(var(--fgb-h) - 5px)!important;max-height:28px!important;border-radius:6px!important;background:var(--fgb-page)!important;color:var(--fgb-text)!important;font:500 13px/16px var(--fgb-font)!important;font-variant-numeric:tabular-nums!important;text-align:center!important;cursor:text}
+[data-fgb-item] [data-fgb-part=many]:focus{outline:2px solid var(--fgb-focus)!important;outline-offset:-2px}
+[data-fgb-item] [data-fgb-part=many][aria-invalid=true]{outline:2px solid #e5484d!important;outline-offset:-2px}
+[data-fgb-item=idle] [data-fgb=leaf][class*=controlPanelButton]{order:7}
 /* The heading already says Stock, so a plain number is enough; Torn's words stay in the page */
-[data-fgb-item=idle] [data-fgb-stock]{display:flex!important;align-items:center;justify-content:flex-end;gap:0!important;font-size:0!important}
+[data-fgb-item=idle] [data-fgb-stock]{display:flex!important;align-items:center;justify-content:flex-start;gap:0!important;font-size:0!important}
 [data-fgb-item=idle] [data-fgb-stock] *{display:none!important}
 [data-fgb-item=idle] [data-fgb-stock]::after{content:attr(data-fgb-stock);display:block;font-size:13px;line-height:16px}
+[data-fgb-item=idle][data-fgb-many] [data-fgb-stock]::after{content:"/" attr(data-fgb-stock);font-size:12px}
 [data-fgb-item=buy] [data-fgb-part=price]{width:auto!important}
 [data-fgb-item=buy] [data-fgb-part=amount]{display:block!important;width:auto!important}
 [data-fgb-item=buy] [data-fgb-part=amount] *{display:inline!important;position:static!important;float:none!important;width:auto!important;margin:0!important;padding:0!important;white-space:nowrap!important}
@@ -215,7 +223,7 @@
 [data-fgb-item][data-fgb-msg]::before{content:attr(data-fgb-msg)!important;display:block!important;position:static!important;visibility:visible!important;opacity:1!important;order:1;flex:1 1 0!important;width:auto!important;min-width:0!important;height:auto!important;margin:0!important;padding:0!important;border:0!important;background:none!important;color:var(--fgb-text)!important;font:500 13px/16px var(--fgb-font)!important;overflow:hidden!important;text-overflow:ellipsis;white-space:nowrap!important}
 [data-fgb-item=done][data-fgb-msg]::before{color:var(--fgb-done)!important}
 /* Profit: green for an easy flip, plain for a smaller gain, faint for a loss */
-[data-fgb-item][data-fgb-profit]::before{content:attr(data-fgb-profit)!important;display:block!important;position:static!important;visibility:visible!important;opacity:1!important;order:4;flex:0 0 96px!important;width:96px!important;height:auto!important;margin:0!important;padding:0!important;border:0!important;background:none!important;color:var(--fgb-second)!important;font:500 13px/16px var(--fgb-font)!important;font-variant-numeric:tabular-nums!important;text-align:right!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis}
+[data-fgb-item][data-fgb-profit]::before{content:attr(data-fgb-profit)!important;display:block!important;position:static!important;visibility:visible!important;opacity:1!important;order:4;flex:0 0 92px!important;width:92px!important;height:auto!important;margin:0!important;padding:0!important;border:0!important;background:none!important;color:var(--fgb-second)!important;font:500 13px/16px var(--fgb-font)!important;font-variant-numeric:tabular-nums!important;text-align:right!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis}
 [data-fgb-item][data-fgb-flip=yes]::before{color:var(--fgb-gain)!important}
 [data-fgb-item][data-fgb-flip=loss]::before{color:var(--fgb-muted)!important;font-weight:400!important}
 [data-fgb-item=buy][data-fgb-profit]::before{flex-basis:auto!important;width:auto!important;order:5}
@@ -246,7 +254,7 @@
 [data-fgb-narrow] [data-fgb-item] [data-fgb-part=pic]{grid-area:1/1/7/2}
 [data-fgb-narrow] [data-fgb-item] [data-fgb-part=name]{grid-area:2/2/3/5;font-size:14px!important;line-height:18px!important}
 [data-fgb-narrow] [data-fgb-item] [data-fgb-part=price]{grid-area:3/2/4/3;width:auto!important}
-[data-fgb-narrow] [data-fgb-item] [data-fgb-part=amount]{grid-area:3/3/4/4;width:auto!important;text-align:left!important;overflow:hidden!important;text-overflow:ellipsis}
+[data-fgb-narrow] [data-fgb-item] [data-fgb-part=amount]{grid-area:3/3/4/4;width:auto!important;padding:0!important;text-align:left!important;overflow:hidden!important;text-overflow:ellipsis}
 [data-fgb-narrow] [data-fgb-item=idle] [data-fgb-stock]{justify-content:flex-start}
 [data-fgb-narrow] [data-fgb-item=idle] [data-fgb-stock]::after{content:attr(data-fgb-stock) " in stock";font-size:12px}
 [data-fgb-narrow] [data-fgb-item] [data-fgb-part=stats]{grid-area:5/2/6/5}
@@ -834,11 +842,17 @@
     }
 
     // Set the way typing would, so Torn notices.
+    let passing = false;
+    function passValue(input, text){
+        passing = true;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, text);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        passing = false;
+    }
+
     function passSearch(text){
-        const input = tornBar?.search;
-        if (input != null){
-            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, text);
-            input.dispatchEvent(new Event('input', { bubbles: true }));
+        if (tornBar?.search != null){
+            passValue(tornBar.search, text);
         }
     }
 
@@ -928,7 +942,7 @@
         if (head == null){
             head = document.createElement('div');
             head.className = 'fgb-shop-head';
-            head.innerHTML = '<span>Item</span><span>Price</span><span class="fgb-shop-head-profit">Profit each</span><span>Stock</span>';
+            head.innerHTML = '<span>Item</span><span>Price</span><span class="fgb-shop-head-profit">Profit each</span><span>Amount</span>';
         }
         const settings = document.querySelector('.fgb-shop-settings') ?? buildSettings();
         const more = document.querySelector('.fgb-shop-more') ?? buildMore();
@@ -1041,6 +1055,7 @@
         }
         setMark(document.documentElement, 'data-fgb-pictures', flip.pictures ? 'on' : 'off');
         refreshValues();
+        openStore();
         setMark(document.documentElement, 'data-fgb-profits', hasPrices() ? '1' : null);
         setMark(document.documentElement, 'data-fgb-flips', flipsOn() && hasPrices() ? '1' : null);
         groups.forEach(function(group){
@@ -1058,7 +1073,18 @@
         // Only now: pressing it makes Torn redraw the rows measured above.
         const next = formBuy;
         formBuy = null;
-        next?.click();
+        fills.splice(0).forEach(function(fill){ passValue(fill.input, String(fill.amount)); });
+        if (next != null){
+            if (next.amount != null){
+                passValue(next.input, String(next.amount));
+            }
+            // Once Torn has taken the amount in. If it did not, the form stays open instead.
+            queueMicrotask(function(){
+                if (next.act.isConnected && (next.amount == null || amountIn(next.input) === next.amount)){
+                    next.act.click();
+                }
+            });
+        }
     }
 
     // With Easy flips on: anything Pawn Hub pays you a profit on, then the other easy flips, each with the
@@ -1204,6 +1230,87 @@
     let opening = null;
     let formBuy = null;
 
+    // How many to buy: everything in stock, until another amount is typed for an item. That one then
+    // stays, also after buying or refreshing, so a second purchase never takes the rest by surprise. It
+    // counts for this store only: the next bazaar starts at everything again.
+    const AMOUNTS_KEY = 'freaky-good-bazaar-list-amounts';
+    const amounts = new Map();
+    let amountsStore = null;
+
+    function openStore(){
+        const store = new URLSearchParams(window.location.search).get('userId') ?? '';
+        if (store !== amountsStore){
+            amountsStore = store;
+            amounts.clear();
+            const kept = readTab(AMOUNTS_KEY);
+            if (kept?.store === store && Array.isArray(kept.amounts)){
+                kept.amounts.forEach(function(one){ amounts.set(one[0], one[1]); });
+            }
+        }
+    }
+
+    function keepAmount(id, amount){
+        if (amount == null){
+            amounts.delete(id);
+        } else {
+            amounts.set(id, amount);
+        }
+        writeTab(AMOUNTS_KEY, { store: amountsStore, amounts: Array.from(amounts) });
+    }
+
+    const listings = new WeakMap();
+    const filled = new WeakMap();
+    const fills = [];
+    // What the last press of Buy asked for, to compare with what Torn says it will buy.
+    let asked = null;
+
+    function chosenAmount(listing){
+        return Math.min(amounts.get(listing.id) ?? listing.stock, listing.stock);
+    }
+
+    function chooseAmount(listing, amount){
+        keepAmount(listing.id, amount >= listing.stock ? null : amount);
+    }
+
+    // On a computer: our own box, since Torn only shows one after Buy is pressed.
+    function placeBox(item, listing){
+        let box = item.querySelector(':scope > .fgb-shop-many');
+        if (listing == null){
+            box?.remove();
+            return null;
+        }
+        if (box == null){
+            box = document.createElement('input');
+            box.className = 'fgb-shop-many';
+            box.type = 'text';
+            box.inputMode = 'numeric';
+            box.autocomplete = 'off';
+            box.addEventListener('focus', function(){ box.select(); });
+            item.append(box);
+        }
+        const amount = chosenAmount(listing);
+        const text = amount > 0 ? String(amount) : '';
+        if (box.dataset.id !== listing.id || (box !== document.activeElement && box.value !== text)){
+            box.dataset.id = listing.id;
+            box.value = text;
+        }
+        setMark(box, 'aria-label', 'How many ' + listing.name + ' to buy, of ' + listing.stock);
+        setMark(box, 'aria-invalid', amount > 0 ? null : 'true');
+        return box;
+    }
+
+    // On a phone: Torn's own box. Filled in once for each listing; a chosen amount is put back if another
+    // script fills in the maximum over it, a few times at most.
+    function fillBox(input, listing){
+        const amount = chosenAmount(listing);
+        const before = filled.get(input);
+        const times = before?.id === listing.id ? before.times : 0;
+        if (input !== document.activeElement && amount > 0 && amountIn(input) !== amount && times < (amounts.has(listing.id) ? 4 : 1)){
+            filled.set(input, { id: listing.id, times: times + 1 });
+            fills.push({ input: input, amount: amount });
+        }
+    }
+
     function setThumb(item, name){
         const src = pictures.get(name);
         const value = src != null ? 'url(' + JSON.stringify(src) + ')' : '';
@@ -1235,6 +1342,9 @@
         ranks.delete(item);
         clearThumb(item);
         lossAsked.delete(item);
+        placeBox(item, null);
+        listings.delete(item);
+        setMark(item, 'data-fgb-many', null);
         setMark(item, 'data-fgb-loss', null);
         setMark(item, 'data-fgb-form', null);
         setMark(item, 'data-fgb-locked', null);
@@ -1370,6 +1480,7 @@
         let gain = 0;
         let isPawn = false;
         let id = '';
+        let box = null;
         part(step.act, 'act');
         mark(step.act, 'data-fgb-label', step.label);
         part(step.no, 'no');
@@ -1428,6 +1539,18 @@
             isOpen = step.name === 'idle' && cost === 1 && !step.locked;
             isPawn = profit?.pawn === true;
             id = (name != null ? shopLabel(name) : '') + '|' + cost;
+            let listing = step.name === 'idle' && !step.locked && name != null && stock != null
+                ? { id: id, name: shopLabel(name), stock: parseInt(stock[1].replace(/,/g, ''), 10) } : null;
+            if (listing != null){
+                listings.set(item, listing);
+            } else {
+                listings.delete(item);
+            }
+            if (isForm && listing != null){
+                fillBox(step.input, listing);
+            }
+            box = placeBox(item, !isForm && listing?.stock > 1 && !document.documentElement.hasAttribute('data-fgb-narrow') ? listing : null);
+            part(box, 'many');
             gain = profit?.each != null ? profit.each / cost : cost === 1 ? Infinity : 0;
             if (step.locked){
                 // Not for sale to you, so there is no profit to show.
@@ -1439,7 +1562,7 @@
                 grade = 'loss';
             } else if (profit != null && profit.each != null){
                 // One on the list, all of them once you have chosen how many.
-                let count = step.input != null ? amountIn(step.input) : 1;
+                let count = step.input != null ? amountIn(step.input) : listing != null && amounts.has(id) ? chosenAmount(listing) : 1;
                 profitText = step.name === 'buy' ? outcome(profit.each * count) + (profit.pawn ? ' at Pawn Hub' : '')
                     : (profit.pawn ? 'PH ' : '') + signed(profit.each * Math.max(count, 1)) + (count > 1 ? ' for ' + count.toLocaleString('en-US') : '');
                 // Pawn Hub is a sure sale and an open $1 listing a bargain: any profit is an easy flip, whatever the minimums say.
@@ -1459,8 +1582,8 @@
                     purchases.set(item, lastPurchase);
                     // A form that was already open is not the one just asked for.
                     if (opening != null && opening.name === lastPurchase.name && Date.now() - opening.at < 1000 && item.getAttribute('data-fgb-item') !== 'buy'){
+                        formBuy = { act: step.act, input: step.input, amount: opening.amount };
                         opening = null;
-                        formBuy = step.act;
                     }
                 }
                 thumbName = pic == null && name != null ? shopLabel(name) : null;
@@ -1548,7 +1671,15 @@
             }
             // Torn may swap the whole row, so fall back on the last purchase if its name is in the question.
             let buying = bought ?? (lastPurchase != null && msg.includes(lastPurchase.name) ? lastPurchase : null);
-            if (step.name === 'confirm' && buying != null && msg !== ''){
+            let said = parseInt((msg.match(/^buy ([\d,]+) ?x /i)?.[1] ?? '').replace(/,/g, ''), 10);
+            if (step.name === 'confirm' && asked?.amount != null && msg.includes(asked.name) && said > 0 && said !== asked.amount){
+                // Never let a wrong amount through on one press.
+                loss = lossAsked.has(item) ? 'asked' : '1';
+                msg = 'You chose ' + asked.amount.toLocaleString('en-US') + ', but this buys ' + said.toLocaleString('en-US') + '. ' + msg;
+                if (loss === 'asked'){
+                    mark(step.act, 'data-fgb-label', 'I\'m sure');
+                }
+            } else if (step.name === 'confirm' && buying != null && msg !== ''){
                 let deal = profitOn(buying.name, buying.price);
                 if (deal?.each != null && amountIn(buying.input) > 0){
                     const total = deal.each * amountIn(buying.input);
@@ -1620,6 +1751,10 @@
         if (step.name !== 'confirm'){
             lossAsked.delete(item);
         }
+        if (step.name !== 'idle'){
+            placeBox(item, null);
+        }
+        setMark(item, 'data-fgb-many', box != null ? '1' : null);
         setMark(item, 'data-fgb-loss', loss);
         setMark(item, 'data-fgb-form', isForm ? '1' : null);
         setMark(item, 'data-fgb-locked', step.locked ? '1' : null);
@@ -1647,12 +1782,21 @@
     document.addEventListener('click', function(event){
         const item = event.target.closest?.('[data-fgb-part=act]')?.closest('[data-fgb-item]');
         const step = item?.getAttribute('data-fgb-item');
-        if (step === 'idle' && purchases.has(item)){
-            lastPurchase = purchases.get(item);
-        } else if (step === 'idle'){
-            // With Shift held the form stays open, to choose how many.
+        if (step === 'idle'){
+            const listing = listings.get(item);
+            const form = purchases.get(item);
+            const amount = form != null ? amountIn(form.input) : listing != null ? chosenAmount(listing) : null;
+            if (amount === 0){
+                // Nothing typed: never fall back on buying everything.
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                shake(item, listing?.name ?? '');
+                return;
+            }
             const name = item.querySelector('[data-fgb-part=name]');
-            opening = name != null && !event.shiftKey ? { name: shopLabel(name), at: Date.now() } : null;
+            asked = name != null ? { name: shopLabel(name), amount: amount } : null;
+            lastPurchase = form ?? lastPurchase;
+            opening = form == null && asked != null ? { name: asked.name, at: Date.now(), amount: amount } : null;
         }
         if (step !== 'confirm'){
             return;
@@ -1667,9 +1811,33 @@
         const bought = purchases.get(item) ?? (lastPurchase != null && item.getAttribute('data-fgb-msg').includes(lastPurchase.name) ? lastPurchase : null);
         shortFor = costsTooMuch(bought) ? { name: bought.name, place: placeOf(item), at: Date.now() } : null;
     }, true);
+    // MAX on a phone means everything again.
+    document.addEventListener('click', function(event){
+        const item = event.target.closest?.('[data-fgb-part=max]')?.closest('[data-fgb-item]');
+        if (listings.has(item)){
+            keepAmount(listings.get(item).id, null);
+        }
+    }, true);
+    document.addEventListener('keydown', function(event){
+        if (event.key === 'Enter' && event.target.classList?.contains('fgb-shop-many')){
+            event.preventDefault();
+            event.target.closest('[data-fgb-item]')?.querySelector('[data-fgb-part=act]')?.click();
+        }
+    }, true);
     // Typing a quantity changes no element, so Torn's page has to be listened to for it.
     document.addEventListener('input', function(event){
-        if (event.target.closest?.('[data-fgb-item]') != null){
+        const item = event.target.closest?.('[data-fgb-item]');
+        if (item != null && !passing){
+            const own = event.target.classList.contains('fgb-shop-many');
+            const listing = listings.get(item);
+            // In Torn's box only what a person types counts, not what other scripts fill in.
+            if (listing != null && (own || event.isTrusted)){
+                chooseAmount(listing, amountIn(event.target));
+                if (own){
+                    const amount = amountIn(event.target);
+                    event.target.value = amount > 0 ? String(Math.min(amount, listing.stock)) : '';
+                }
+            }
             schedule();
         }
     }, true);

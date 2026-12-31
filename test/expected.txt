@@ -11,6 +11,21 @@
 110% +$299 yes "+$299"
 TornW3B down 0,30,Could not reach TornW3B, trying again soon
 add tab marks 0
+amount: Torn did not take it | You chose 1, but this buys 3. Buy 3 x Towel for $2475?
+amount: after scrolling away and back 2
+amount: again with Enter | Buy 2 x Microwave for $2750? Loss $28
+amount: another store 5
+amount: back to the first 5
+amount: bought Microwave x2 | box now 2 3
+amount: empty box buys nothing: true
+amount: first Yes buys nothing: true I'm sure
+amount: more than there are becomes 6
+amount: moved to another store without a reload 4
+amount: same store refreshed 2
+amount: starts at 2 5 | one in stock has a box: 0 | focus is on the row after: BODY
+amount: typed 2, others 2 4 | −$28 for 2
+amount: untouched | Buy 5 x Microwave for $6875? Loss $70
+amount: | Buy 2 x Microwave for $2750? Loss $28
 bad entry kept out +$299 yes "+$299" true
 base confirm,done,,confirm,done, {"open":null,"step":null,"bought":["Spoon"],"n":150} {"open":null,"step":null,"bought":["Spoon","Trout"],"n":149}
 base {"lefts":[420],"heights":[26.65625],"ordered":true}
@@ -51,7 +66,7 @@ kept: plain | 88 pictures false flips true
 kept: two copies | 88 pictures false flips true
 light true
 list off, Torn bar height 33
-live {"box":false,"price":[768,768],"stock":[1076,1076],"stockLine":[16,16],"maxGap":"0.03","title":0}
+live {"box":false,"price":[742,742],"stock":[1076,1076],"stockLine":[16,16],"maxGap":"0.03","title":0}
 loss warning off: - "Buy 3 x Towel for $2475? Loss $12" Yes
 loss warning off: one Yes bought Microwave,Towel
 loss: 1 "Buy 5 x Microwave for $6875? Loss $70" Yes
@@ -96,6 +111,11 @@ phone 360 1 {"marked":true,"side":false,"overlaps":[],"act":[274,76,79]}
 phone 390 1 {"marked":true,"side":false,"overlaps":[],"act":[304,76,79]}
 phone 390 2 {"marked":true,"side":false,"overlaps":[],"act":[304,76,39]}
 phone 390 3 {"marked":false,"side":true,"overlaps":[]}
+phone amount: 2 typed, another script fills in 5: 2
+phone amount: after MAX 5
+phone amount: after No 2
+phone amount: starts at 2 5
+phone amount: | Buy 2 x Microwave for $2,750? Loss $28
 phone scroll steps 60 jumps 2 gaps 0
 pressed once true sorts pressed 1 moved true Easy flips
 pressed twice false sorts pressed 1 moved false Easy flips
@@ -111,9 +131,6 @@ scrolled 600 &dollar=many&cols=1 {"first":["Scrap Metal locked","Notepad locked"
 scrolled 600 &n=30&dollar=1 {"first":["Toothpaste open","Boob Tube open","Notepad"],"lockedAboveOpenRows":false,"gaps":false,"hit":"25/25"}
 scrolled {"lefts":[420],"heights":[26.65625],"ordered":true} head top 0
 search {"first":"Trout","on":"Sort by name, now ascending","presses":3,"torn":0,"rows":8,"search":"trout","focus":"INPUT"}
-shift buy
-shift buy
-shift buy
 short of money form  buy "" visible error:false | before Yes 0 shakes 1 row 1 left on 0
 short of money idle  idle "" visible error:false | before Yes 0 shakes 1 row 1 left on 0
 short of money odd  note "Boob Tube" visible error:false | before Yes 0 shakes 1 row 1 left on 0
