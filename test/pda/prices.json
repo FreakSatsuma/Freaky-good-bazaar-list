@@ -1,0 +1,114 @@
+{
+ "market": {
+  "items": [
+   {
+    "item_name": "Box of Chocolate Bars",
+    "market_price": 859
+   },
+   {
+    "item_name": "Gold Ring",
+    "market_price": 397
+   },
+   {
+    "item_name": "Personal Computer",
+    "market_price": 305
+   },
+   {
+    "item_name": "Bunch of Flowers",
+    "market_price": 253
+   },
+   {
+    "item_name": "Teddy Bear Plushie",
+    "market_price": 464
+   },
+   {
+    "item_name": "Kitten Plushie",
+    "market_price": 509
+   },
+   {
+    "item_name": "Dahlia",
+    "market_price": 3502
+   },
+   {
+    "item_name": "Panda Plushie",
+    "market_price": 49327
+   },
+   {
+    "item_name": "Brick",
+    "market_price": 1930
+   },
+   {
+    "item_name": "Snowboard",
+    "market_price": 4236
+   },
+   {
+    "item_name": "Frying Pan",
+    "market_price": 1989
+   },
+   {
+    "item_name": "Mountain Bike",
+    "market_price": 106237
+   },
+   {
+    "item_name": "Blood Bag : O+",
+    "market_price": 17744
+   },
+   {
+    "item_name": "Magazine",
+    "market_price": 303
+   },
+   {
+    "item_name": "Daffodil",
+    "market_price": 293
+   },
+   {
+    "item_name": "Bunch of Carnations",
+    "market_price": 262
+   },
+   {
+    "item_name": "Can of Damp Valley",
+    "market_price": 552075
+   },
+   {
+    "item_name": "Lipstick",
+    "market_price": 236
+   },
+   {
+    "item_name": "Towel",
+    "market_price": 278
+   },
+   {
+    "item_name": "Razor Wire",
+    "market_price": 8211
+   }
+  ]
+ },
+ "pawnhub": {
+  "prices": {
+   "274": {
+    "name": "Panda Plushie",
+    "regular_price": 49800,
+    "premium_price": 49950,
+    "overstock": true
+   },
+   "215": {
+    "name": "Kitten Plushie",
+    "regular_price": 600,
+    "premium_price": 650,
+    "overstock": false
+   },
+   "187": {
+    "name": "Teddy Bear Plushie",
+    "regular_price": 500,
+    "premium_price": 550,
+    "overstock": false
+   },
+   "260": {
+    "name": "Dahlia",
+    "regular_price": 3500,
+    "premium_price": 3650,
+    "overstock": false
+   }
+  }
+ }
+}

@@ -38,6 +38,7 @@ Create a new script in Tampermonkey, paste in all of `freaky-good-bazaar-list.us
 - Torn slides each row into place with a transform. So a row's `offsetTop` is always 0 (measure with `getBoundingClientRect`), and each row is its own layer: its empty box covers anything moved down into it.
 - On phones and in Torn PDA every row has its amount box and Buy out all the time, and sorting is a Sort by menu. A row like that is a plain row; a purchase under way always has something to close it.
 - Change settings only through `change()`: it starts from the newest saved copy, so a page left open cannot save old settings over new ones.
+- Test on phones: `npm install` once, then `node test/pda/run.js`. It buys, sorts and types on a copy of Torn PDA's page built with real React, which can ignore numbers a script fills in.
 - Test: `node test/run.js` (needs Playwright). It says PASS, or FAIL with what changed; `--update` saves the new results as correct. It runs the script on `test/bazaar-mock.html` and saves screenshots in `test/`.
 
 ## Credits

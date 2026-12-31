@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "description": "Only for the tests; the script itself needs nothing installed",
+  "scripts": {
+    "test": "node test/run.js && node test/pda/run.js"
+  },
+  "devDependencies": {
+    "react-17": "npm:react@17.0.2",
+    "react-dom-17": "npm:react-dom@17.0.2",
+    "react-18": "npm:react@18.3.1",
+    "react-dom-18": "npm:react-dom@18.3.1"
+  }
+}
