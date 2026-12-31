@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.7.3
+// @version      1.7.4
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -197,8 +197,10 @@
 /* Easy flips: rows trade places by sliding, so Torn's own order and heights are untouched */
 [data-fgb-item][data-fgb-moved]{top:var(--fgb-move)!important;z-index:1}
 /* Torn slides each row into place with a transform, so a later row's empty box lies over whatever has moved
-   down into it. The boxes let presses through; only the items take them. */
-[data-fgb-flips] [data-fgb-list] [class*=row___]{overflow:visible!important;pointer-events:none!important}
+   down into it. The boxes let presses through; only the items take them, and an item's info, which Torn
+   opens inside the row beside the group. */
+[data-fgb-flips] [data-fgb-row]{overflow:visible!important;pointer-events:none!important}
+[data-fgb-flips] [data-fgb-row]>:not([data-fgb-row]):not([data-fgb-group]){pointer-events:auto}
 [data-fgb-flips] [data-fgb-group]{pointer-events:none!important}
 [data-fgb-flips] [data-fgb-item]{pointer-events:auto!important}
 /* Not enough money: one shake and a red outline that fades */
@@ -995,6 +997,7 @@
         });
         document.querySelectorAll('[data-fgb-item]').forEach(clearShopItem);
         document.querySelectorAll('[data-fgb-moved]').forEach(function(item){ moveRow(item, null); });
+        document.querySelectorAll('[data-fgb-row]').forEach(function(el){ setMark(el, 'data-fgb-row', null); });
         document.querySelectorAll('[data-fgb-group]').forEach(function(group){
             group.removeAttribute('data-fgb-group');
             group.style.removeProperty('--fgb-h');
@@ -1042,6 +1045,10 @@
         setMark(document.documentElement, 'data-fgb-flips', flipsOn() && hasPrices() ? '1' : null);
         groups.forEach(function(group){
             setMark(group, 'data-fgb-group', '1');
+            const row = group.closest('[class*=row___]');
+            for (let el = group; el !== row; el = el.parentElement){
+                setMark(el.parentElement, 'data-fgb-row', '1');
+            }
             if (group.style.getPropertyValue('--fgb-h') !== height + 'px'){
                 group.style.setProperty('--fgb-h', height + 'px');
             }

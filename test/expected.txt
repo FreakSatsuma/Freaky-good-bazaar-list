@@ -40,6 +40,8 @@ flips Delta,1,1,1,0.4
 hidden   none false
 hover: spots 442 wrong 0 looks ["0px,44,1"]
 idle mutations 0
+info, flips off graph presses 1 closed true
+info, flips on graph presses 2 closed true
 item market 100% less 5% +$247 yes "+$247"
 kept: Torn storage full, as in PDA | 88 pictures false flips true | says storage is full
 kept: Torn storage wiped | 88 pictures false flips true
