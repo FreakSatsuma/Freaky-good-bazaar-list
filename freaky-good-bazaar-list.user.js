@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.8.1
+// @version      1.8.2
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -20,7 +20,8 @@
 /*
  * This script changes how Torn's bazaar page is laid out and works out resale profit. It never buys
  * for you, sends Torn no requests of its own, and needs no API key. Sorting and searching are passed on
- * to Torn's own sort buttons and search box, one press for each press of yours.
+ * to Torn's own sort buttons and search box, one press for each press of yours. The one exception: when a
+ * purchase puts Easy flips back to Default, Delta is pressed again, if that was seen to send Torn nothing.
  *
  * To work out profit it downloads TornW3B's public list of market values (weav3r.dev), at most once
  * every five minutes while a bazaar is open. If you say in the settings that you sell to Pawn Hub, its
@@ -830,11 +831,61 @@
         document.querySelectorAll('[data-fgb-torn-bar]').forEach(function(el){ setMark(el, 'data-fgb-torn-bar', null); });
     }
 
-    function pressSort(word){
+    // Torn goes back to Default after a purchase. Delta is then pressed again for you, but only if your own
+    // last press of a sort sent Torn no request: scripts may not send any that you did not ask for. Watched
+    // rather than assumed, so if it does send one (or cannot be watched) the sort is left to you.
+    const BACK_MS = 15000;
+    let resetFrom = -Infinity;
+    const SORT_REQUEST_MS = 500;
+    let sortedAt = -Infinity;
+    let sortedForYou = false;
+    let isQuiet = false;
+    let wasCaught = false;
+    const canWatch = typeof PerformanceObserver === 'function' && (PerformanceObserver.supportedEntryTypes ?? []).includes('resource');
+    if (canWatch){
+        new PerformanceObserver(function(seen){
+            seen.getEntries().forEach(function(entry){
+                const after = entry.startTime - sortedAt;
+                if (/^(fetch|xmlhttprequest)$/.test(entry.initiatorType) && new URL(entry.name).host === window.location.host && after >= 0 && after < SORT_REQUEST_MS){
+                    isQuiet = false;
+                    wasCaught = wasCaught || sortedForYou;
+                }
+            });
+        }).observe({ type: 'resource' });
+    }
+
+    function isDeltaFirst(){
+        const now = sortedBy();
+        return now != null && now.dataset.word === 'Delta' && now.dataset.way !== 'descending';
+    }
+
+    // Yes was pressed while on Delta, or while a reset from Delta is still awaited.
+    function expectReset(){
+        if (flipsOn() && (isDeltaFirst() || Date.now() - resetFrom < BACK_MS)){
+            resetFrom = Date.now();
+        }
+    }
+
+    function bringBackDelta(){
+        if (Date.now() - resetFrom >= BACK_MS || sortedBy()?.dataset.word !== 'Default'
+            || document.querySelector('[data-fgb-item=buy],[data-fgb-item=confirm],[data-fgb-item=wait],[data-fgb-item=done]') != null){
+            return;
+        }
+        resetFrom = -Infinity;
+        if (flipsOn() && isQuiet && !wasCaught){
+            pressSort('Delta', true);
+        }
+    }
+
+    function pressSort(word, forYou){
         const el = tornBar?.sorts.find(function(sort){ return sort.word === word; })?.el;
         if (el == null){
             return;
         }
+        resetFrom = -Infinity;
+        sortedAt = performance.now();
+        sortedForYou = forYou === true;
+        isQuiet = canWatch;
         if (el.tagName === 'OPTION'){
             const select = el.closest('select');
             select.value = el.value;
@@ -1088,6 +1139,7 @@
                 }
             });
         }
+        bringBackDelta();
     }
 
     // With Easy flips on: anything Pawn Hub pays you a profit on, then the other easy flips, each with the
@@ -1812,6 +1864,7 @@
             return;
         }
         const bought = purchases.get(item) ?? (lastPurchase != null && item.getAttribute('data-fgb-msg').includes(lastPurchase.name) ? lastPurchase : null);
+        expectReset();
         shortFor = costsTooMuch(bought) ? { name: bought.name, place: placeOf(item), at: Date.now() } : null;
     }, true);
     // MAX on a phone means everything again.

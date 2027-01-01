@@ -5,7 +5,7 @@ const js=fs.readFileSync(S+'/../freaky-good-bazaar-list.user.js','utf8');const h
 const results=[];const print=console.log;console.log=(...line)=>results.push(line.map(String).join(' ').trim());
 const finish=()=>{const file=S+'/expected.txt',now=results.sort();
  if(process.argv.includes('--update')){fs.writeFileSync(file,now.join('\n')+'\n');return print('Saved',now.length,'results')}
- const left=fs.readFileSync(file,'utf8').trim().split('\n'),extra=now.filter(x=>{const i=left.indexOf(x);if(i<0)return true;left.splice(i,1)});
+ const left=fs.readFileSync(file,'utf8').trim().split(/\r?\n/),extra=now.filter(x=>{const i=left.indexOf(x);if(i<0)return true;left.splice(i,1)});
  left.forEach(x=>print('expected:',x));extra.forEach(x=>print('got:     ',x));print(left.length||extra.length?'FAIL':'PASS',now.length-extra.length+'/'+(now.length+left.length));process.exitCode=left.length||extra.length?1:0};
 // Independent parts, a few at a time.
 (async()=>{const b=await chromium.launch();
@@ -155,6 +155,10 @@ await Promise.all([['&n=30&dollar=1'],['&dollar=many'],['&dollar=many&cols=1',{w
 });
 // an item's info can be used, Easy flips or not: its graph and close buttons take presses
 jobs.push(async()=>{const p=await go('&n=30');for(const flips of ['off','on']){if(flips==='on')await p.click('.fgb-shop-flips');await p.waitForTimeout(80);await p.locator('[aria-label="Show info"]').nth(4).click();await p.locator('.graph___I').click();await p.locator('.shut___I').click();console.log('info, flips',flips,'graph presses',await p.evaluate(()=>graphs),'closed',await p.evaluate(()=>!document.querySelector('.info___V')))}await p.close()});
+// Torn goes back to Default after a purchase: Delta returns by itself, but never if sorting was seen to send a request
+for(const [name,q] of [['sends nothing',''],['sends a request','&asks=1']])jobs.push(async()=>{const p=await go('&n=30&resets=1'+q);await p.click('.fgb-shop-flips');await p.waitForTimeout(700);const order=()=>p.evaluate(()=>document.querySelector('.title___T').textContent+', presses '+presses);const before=await order();
+ const top=await p.evaluate(()=>[...document.querySelectorAll('.item___G')].sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top)[0].dataset.id);await p.locator('.item___G[data-id="'+top+'"] [data-fgb-part=act]').click();await p.waitForTimeout(450);await p.locator('[data-fgb-item=confirm] [data-fgb-part=act]').click();await p.waitForTimeout(400);
+ console.log('back to Delta, sorting',name,'|',before,'| bought',await p.evaluate(()=>S().bought.length),'|',await order(),'| strip',await p.locator('.fgb-shop-more').isVisible());await p.close()});
 // buying at a loss: the first Yes only asks again, the second buys; off in the settings, one Yes buys
 jobs.push(async()=>{const p=await go('&n=30');const act=p.locator('[data-fgb-item=confirm] [data-fgb-part=act]'),row=()=>p.evaluate(()=>{const e=document.querySelector('[data-fgb-item=confirm]');return [e.dataset.fgbLoss??'-',JSON.stringify(e.dataset.fgbMsg),e.querySelector('[data-fgb-part=act]').dataset.fgbLabel].join(' ')}),bought=()=>p.evaluate(()=>S().bought.join()||'nothing');
  const open=async i=>{await p.locator('.item___G').nth(i).locator('[data-fgb-part=act]').click();await p.waitForTimeout(450)};
@@ -194,7 +198,7 @@ jobs.push(async()=>{const p=await go('&n=30&one=1');const row=i=>p.locator('.ite
 jobs.push(async()=>{const p=await go('&n=30&one=1&stuck=1');await p.locator('.fgb-shop-many').nth(1).click();await p.keyboard.type('1');await p.locator('.item___G').nth(2).locator('[data-fgb-part=act]').click();await p.waitForTimeout(450);const c=p.locator('[data-fgb-item=confirm]');console.log('amount: Torn did not take it |',await c.getAttribute('data-fgb-msg'));await c.locator('[data-fgb-part=act]').click();await p.waitForTimeout(400);console.log('amount: first Yes buys nothing:',await p.evaluate(()=>S().bought.length===0),await c.locator('[data-fgb-part=act]').getAttribute('data-fgb-label'));await p.close()});
 // the same on a phone, in Torn's own box, with another script that fills in the maximum
 jobs.push(async()=>{const p=await go('&n=20&cols=1&pda=real&one=1',{width:393,height:800});const box=i=>p.locator('.item___G').nth(i).locator('.buyAmountInput___i'),maxed=i=>p.evaluate(i=>{const e=document.querySelectorAll('.buyAmountInput___i')[i];e.value='5';e.dispatchEvent(new Event('input',{bubbles:true}))},i);
- console.log('phone amount: starts at',await box(1).inputValue(),await box(4).inputValue());await box(4).tap();await p.keyboard.press('Backspace');await p.keyboard.type('2');await box(4).evaluate(e=>e.blur());await p.waitForTimeout(60);await maxed(4);await p.waitForTimeout(100);console.log('phone amount: 2 typed, another script fills in 5:',await box(4).inputValue());
+ console.log('phone amount: starts at',await box(1).inputValue(),await box(4).inputValue());await box(4).tap();await box(4).selectText();await p.keyboard.press('Backspace');await p.keyboard.type('2');await box(4).evaluate(e=>e.blur());await p.waitForTimeout(60);await maxed(4);await p.waitForTimeout(100);console.log('phone amount: 2 typed, another script fills in 5:',await box(4).inputValue());
  await p.locator('.item___G').nth(4).locator('[data-fgb-part=act]').tap();await p.waitForTimeout(450);console.log('phone amount: |',await p.evaluate(()=>document.querySelector('[data-fgb-msg]')?.dataset.fgbMsg));await p.locator('[data-fgb-part=no]').tap();await p.waitForTimeout(100);console.log('phone amount: after No',await box(4).inputValue());await p.locator('.item___G').nth(4).locator('.fill___P').tap();await p.waitForTimeout(100);console.log('phone amount: after MAX',await box(4).inputValue());await p.close()});
 // sorting and searching through Torn's own bar
 jobs.push(async()=>{
