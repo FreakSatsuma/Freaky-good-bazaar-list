@@ -26,8 +26,10 @@ amount: starts at 2 5 | one in stock has a box: 0 | focus is on the row after: B
 amount: typed 2, others 2 4 | −$28 for 2
 amount: untouched | Buy 5 x Microwave for $6875? Loss $70
 amount: | Buy 2 x Microwave for $2750? Loss $28
-back to Delta, sorting sends a request | Items ordered by Delta ascending, presses 1 | bought 1 | Items ordered by Default ascending, presses 1 | strip true
-back to Delta, sorting sends nothing | Items ordered by Delta ascending, presses 1 | bought 1 | Items ordered by Delta ascending, presses 2 | strip false
+back to Delta, bought | 1 | Items ordered by Default ascending, presses 1, button 1
+back to Delta, pressed in the same spot | 1 | Items ordered by Delta ascending, presses 2, button 0
+back to Delta, scrolled away | 2 | Items ordered by Default ascending, presses 2, button 0
+back to Delta, sorted | Items ordered by Delta ascending, presses 1, button 0
 bad entry kept out +$299 yes "+$299" true
 base confirm,done,,confirm,done, {"open":null,"step":null,"bought":["Spoon"],"n":150} {"open":null,"step":null,"bought":["Spoon","Trout"],"n":149}
 base {"lefts":[420],"heights":[26.65625],"ordered":true}

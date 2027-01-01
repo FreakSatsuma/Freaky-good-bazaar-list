@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Good Bazaar List
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.8.2
+// @version      1.8.3
 // @description  Shows other players' Torn bazaars as one list, top to bottom, with optional item pictures. Buy, Yes and Done sit in the same spot, so you can buy without moving your mouse. Shows what you would make reselling each item, using market values from TornW3B. Every buying click is yours.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -20,8 +20,7 @@
 /*
  * This script changes how Torn's bazaar page is laid out and works out resale profit. It never buys
  * for you, sends Torn no requests of its own, and needs no API key. Sorting and searching are passed on
- * to Torn's own sort buttons and search box, one press for each press of yours. The one exception: when a
- * purchase puts Easy flips back to Default, Delta is pressed again, if that was seen to send Torn nothing.
+ * to Torn's own sort buttons and search box, one press for each press of yours.
  *
  * To work out profit it downloads TornW3B's public list of market values (weav3r.dev), at most once
  * every five minutes while a bazaar is open. If you say in the settings that you sell to Pawn Hub, its
@@ -96,7 +95,9 @@
 /* Shown while Easy flips is on but the bazaar is not sorted for it yet */
 .fgb-shop-more{all:unset;box-sizing:border-box;display:block;width:100%;height:40px;padding:0 16px;border-top:1px solid var(--fgb-line);background:var(--fgb-go);color:#fff;font:500 13px/39px var(--fgb-font);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .fgb-shop-more[hidden]{display:none!important}
-.fgb-shop-more:active{background:var(--fgb-go-hover)}
+.fgb-shop-again{all:unset;box-sizing:border-box;position:fixed;z-index:99999;padding:0 10px;border-radius:8px;background:var(--fgb-go);color:#fff;font:500 12px/16px var(--fgb-font);text-align:center;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.fgb-shop-again:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.fgb-shop-more:active,.fgb-shop-again:active{background:var(--fgb-go-hover)}
 .fgb-shop-more:focus-visible{outline:2px solid #fff;outline-offset:-4px}
 .fgb-shop-head{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:12px;box-sizing:border-box;height:28px;padding:0 128px 0 8px;border-top:1px solid var(--fgb-line);border-bottom:1px solid var(--fgb-line);background:var(--fgb-card);color:var(--fgb-muted);font:400 12px/16px var(--fgb-font)}
 .fgb-shop-head span{flex:0 0 136px}
@@ -181,7 +182,7 @@
 [data-fgb-item] [data-fgb-part=no]{order:8;display:flex!important;align-items:center;justify-content:center;width:56px!important;height:100%!important;border:2px solid transparent!important;border-radius:8px!important;color:var(--fgb-text)!important;font-size:13px!important;background:var(--fgb-raised) padding-box!important}
 /* Hover only where there is a mouse, or it sticks after a tap */
 @media (hover:hover){
-.fgb-shop-more:hover{background:var(--fgb-go-hover)}
+.fgb-shop-more:hover,.fgb-shop-again:hover{background:var(--fgb-go-hover)}
 .fgb-shop-bar button:hover{background:var(--fgb-raised);color:var(--fgb-text)}
 [data-fgb-item=idle]:hover{background:var(--fgb-hover)!important}
 [data-fgb-item=idle]:hover [data-fgb-part=act]:not(:active),[data-fgb-item=idle]:hover [data-fgb-spot]::after{background-color:var(--fgb-go)!important;color:#fff!important}
@@ -831,61 +832,55 @@
         document.querySelectorAll('[data-fgb-torn-bar]').forEach(function(el){ setMark(el, 'data-fgb-torn-bar', null); });
     }
 
-    // Torn goes back to Default after a purchase. Delta is then pressed again for you, but only if your own
-    // last press of a sort sent Torn no request: scripts may not send any that you did not ask for. Watched
-    // rather than assumed, so if it does send one (or cannot be watched) the sort is left to you.
+    // Torn goes back to Default after a purchase, and sorting asks its server for the list again, so the
+    // script must not press Delta by itself. A button to do it shows for a while where Yes was pressed.
     const BACK_MS = 15000;
     let resetFrom = -Infinity;
-    const SORT_REQUEST_MS = 500;
-    let sortedAt = -Infinity;
-    let sortedForYou = false;
-    let isQuiet = false;
-    let wasCaught = false;
-    const canWatch = typeof PerformanceObserver === 'function' && (PerformanceObserver.supportedEntryTypes ?? []).includes('resource');
-    if (canWatch){
-        new PerformanceObserver(function(seen){
-            seen.getEntries().forEach(function(entry){
-                const after = entry.startTime - sortedAt;
-                if (/^(fetch|xmlhttprequest)$/.test(entry.initiatorType) && new URL(entry.name).host === window.location.host && after >= 0 && after < SORT_REQUEST_MS){
-                    isQuiet = false;
-                    wasCaught = wasCaught || sortedForYou;
-                }
-            });
-        }).observe({ type: 'resource' });
-    }
-
-    function isDeltaFirst(){
-        const now = sortedBy();
-        return now != null && now.dataset.word === 'Delta' && now.dataset.way !== 'descending';
-    }
+    let yesAt = null;
 
     // Yes was pressed while on Delta, or while a reset from Delta is still awaited.
-    function expectReset(){
-        if (flipsOn() && (isDeltaFirst() || Date.now() - resetFrom < BACK_MS)){
+    function expectReset(yes){
+        const now = sortedBy()?.dataset;
+        if (flipsOn() && (now?.word === 'Delta' && now.way !== 'descending' || Date.now() - resetFrom < BACK_MS)){
             resetFrom = Date.now();
+            yesAt = yes.getBoundingClientRect();
         }
     }
 
-    function bringBackDelta(){
+    function offerDelta(){
+        if (!flipsOn() || !canSortFlips()){
+            dropOffer();
+        }
         if (Date.now() - resetFrom >= BACK_MS || sortedBy()?.dataset.word !== 'Default'
             || document.querySelector('[data-fgb-item=buy],[data-fgb-item=confirm],[data-fgb-item=wait],[data-fgb-item=done]') != null){
             return;
         }
         resetFrom = -Infinity;
-        if (flipsOn() && isQuiet && !wasCaught){
-            pressSort('Delta', true);
+        dropOffer();
+        if (!flipsOn()){
+            return;
         }
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'fgb-shop-again';
+        button.textContent = 'Sort flips';
+        button.style.cssText = 'top:' + yesAt.top + 'px;right:' + (document.documentElement.clientWidth - yesAt.right) + 'px;height:' + yesAt.height + 'px;min-width:' + yesAt.width + 'px';
+        button.addEventListener('click', pressFlips);
+        document.body.append(button);
+        setTimeout(function(){ button.remove(); }, BACK_MS);
     }
 
-    function pressSort(word, forYou){
+    function dropOffer(){
+        document.querySelector('.fgb-shop-again')?.remove();
+    }
+
+    function pressSort(word){
         const el = tornBar?.sorts.find(function(sort){ return sort.word === word; })?.el;
         if (el == null){
             return;
         }
         resetFrom = -Infinity;
-        sortedAt = performance.now();
-        sortedForYou = forYou === true;
-        isQuiet = canWatch;
+        dropOffer();
         if (el.tagName === 'OPTION'){
             const select = el.closest('select');
             select.value = el.value;
@@ -1139,7 +1134,7 @@
                 }
             });
         }
-        bringBackDelta();
+        offerDelta();
     }
 
     // With Easy flips on: anything Pawn Hub pays you a profit on, then the other easy flips, each with the
@@ -1833,6 +1828,8 @@
     // Straight away, not on the next frame: waiting let Torn's own layout flash up after a purchase.
     new MutationObserver(layoutShop).observe(document.querySelector('#bazaarRoot') ?? document.body,
         { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+    // Scrolling away means the offer is not wanted.
+    ['wheel', 'touchmove'].forEach(function(name){ window.addEventListener(name, dropOffer, { passive: true }); });
     // Only watches, except for the first Yes on a purchase at a loss: Torn never gets that one.
     document.addEventListener('click', function(event){
         const item = event.target.closest?.('[data-fgb-part=act]')?.closest('[data-fgb-item]');
@@ -1864,7 +1861,7 @@
             return;
         }
         const bought = purchases.get(item) ?? (lastPurchase != null && item.getAttribute('data-fgb-msg').includes(lastPurchase.name) ? lastPurchase : null);
-        expectReset();
+        expectReset(event.target.closest('[data-fgb-part=act]'));
         shortFor = costsTooMuch(bought) ? { name: bought.name, place: placeOf(item), at: Date.now() } : null;
     }, true);
     // MAX on a phone means everything again.
